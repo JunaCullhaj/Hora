@@ -228,7 +228,7 @@ const Profile = () => {
       <main className="relative z-10 flex flex-col items-center pt-32 px-5 pb-20">
         <div className="w-full max-w-2xl bg-white/5 backdrop-blur-2xl border border-purple-500/20 rounded-[30px] p-8 md:p-12 shadow-2xl">
           <div className="text-center mb-10">
-            <h1 className="text-3xl md:text-4xl font-bold bg-gradient-to-r from-white to-purple-500 bg-clip-text text-transparent">
+            <h1 className="text-3xl md:text-4xl font-bold bg-linear-to-r from-white to-purple-500 bg-clip-text text-transparent">
               Cosmic Identity
             </h1>
             <p className="text-white/60 mt-2">Welcome, {formData.fullName || 'Seeker'}</p>

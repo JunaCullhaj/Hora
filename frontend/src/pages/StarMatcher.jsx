@@ -122,7 +122,7 @@ const StarMatcher = () => {
               className={`
                 w-20 h-20 rounded-lg font-bold text-2xl transition-all duration-300 transform
                 ${flipped.includes(index) || matched.includes(index)
-                  ? 'bg-gradient-to-br from-purple-500 to-blue-500 scale-100'
+                  ? 'bg-linear-to-br from-purple-500 to-blue-500 scale-100'
                   : 'bg-[#2a2a2a] hover:scale-110 cursor-pointer border border-gray-600'
                 }
                 ${matched.includes(index) ? 'opacity-60' : ''}
@@ -136,7 +136,7 @@ const StarMatcher = () => {
 
         {/* Fortune Display */}
         {matched.length > 0 && (
-          <div className="bg-gradient-to-r from-purple-500/20 to-blue-500/20 border border-purple-500/50 rounded-lg p-6 mb-8">
+          <div className="bg-linear-to-r from-purple-500/20 to-blue-500/20 border border-purple-500/50 rounded-lg p-6 mb-8">
             <h3 className="font-bold text-lg mb-3">💫 Matched Fortunes</h3>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
               {matched.slice(0, matched.length / 2).map(id => (
@@ -154,7 +154,7 @@ const StarMatcher = () => {
         <div className="text-center">
           <button
             onClick={resetGame}
-            className="bg-gradient-to-r from-purple-500 to-blue-500 hover:from-purple-600 hover:to-blue-600 px-8 py-3 rounded-lg font-bold flex items-center gap-2 mx-auto transition-all"
+            className="bg-linear-to-r from-purple-500 to-blue-500 hover:from-purple-600 hover:to-blue-600 px-8 py-3 rounded-lg font-bold flex items-center gap-2 mx-auto transition-all"
           >
             <RotateCcw size={20} />
             New Game
