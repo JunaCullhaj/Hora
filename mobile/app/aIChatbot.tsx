@@ -59,7 +59,7 @@ const AIChatbot = () => {
 
       const aiResponse = {
         id: Date.now() + 1,
-        text: response.data.response,
+        text: response.response,
         sender: 'ai',
       };
       setMessages((prev) => [...prev, aiResponse]);

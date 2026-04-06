@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+﻿import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -12,7 +12,8 @@ import {
   Platform,
   KeyboardAvoidingView
 } from 'react-native';
-import { useRouter, Stack } from 'expo-router';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useRouter, Stack, useLocalSearchParams } from 'expo-router';
 import { useAuth } from '@/src/contexts/AuthContext';
 import { authAPI, astroAPI } from '@/src/services/api';
 import { PageWrapper } from '@/src/components/PageWrapper';
@@ -23,6 +24,27 @@ const isMobile = width < 768;
 const Onboarding = () => {
   const router = useRouter();
   const { user, loading: authLoading, refetchUser } = useAuth();
+  const { token } = useLocalSearchParams();
+
+  useEffect(() => {
+    const handleOAuthToken = async () => {
+      if (!token) return;
+      const tokenValue = Array.isArray(token) ? token[0] : token;
+      if (!tokenValue) return;
+
+      try {
+        await AsyncStorage.setItem('token', tokenValue);
+        const fetchedUser = await refetchUser();
+        if (fetchedUser?.birth?.date && fetchedUser?.birth?.place) {
+          router.replace('/home');
+        }
+      } catch (err) {
+        console.error('OAuth token handling failed:', err);
+      }
+    };
+
+    handleOAuthToken();
+  }, [token, refetchUser, router]);
 
   // Form State
   const [day, setDay] = useState('');
@@ -32,9 +54,25 @@ const Onboarding = () => {
   const [minute, setMinute] = useState('');
   const [birthPlace, setBirthPlace] = useState('');
   const [birthCoordinates, setBirthCoordinates] = useState({ latitude: 0, longitude: 0 });
+  const [suggestions, setSuggestions] = useState([]);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  const handlePlaceChange = async (text: string) => {
+    setBirthPlace(text);
+    if (text.length > 2) {
+      try {
+        const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(text)}&limit=5&addressdetails=1`);
+        const data = await response.json();
+        setSuggestions(data);
+      } catch (err) {
+        setSuggestions([]);
+      }
+    } else {
+      setSuggestions([]);
+    }
+  };
 
   const calculateTimezone = (longitude: number) => {
     let tz = Math.round(longitude / 15);
@@ -69,6 +107,31 @@ const Onboarding = () => {
 
     setLoading(true);
     try {
+      // Geocode the birth place
+      let coords = birthCoordinates;
+      if (birthPlace.trim() && (!coords.latitude || !coords.longitude || coords.latitude === 0)) {
+        try {
+          const geocodeResponse = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(birthPlace.trim())}&limit=1`);
+          const geocodeData = await geocodeResponse.json();
+          if (geocodeData && geocodeData.length > 0) {
+            coords = {
+              latitude: parseFloat(geocodeData[0].lat),
+              longitude: parseFloat(geocodeData[0].lon)
+            };
+            setBirthCoordinates(coords);
+          } else {
+            setError('Could not find coordinates for this location. Please try a different city name.');
+            setLoading(false);
+            return;
+          }
+        } catch (geocodeError) {
+          console.warn('Geocoding failed:', geocodeError);
+          setError('Failed to geocode location. Please try again.');
+          setLoading(false);
+          return;
+        }
+      }
+
       const birthData = {
         date: d,
         month: m,
@@ -76,17 +139,20 @@ const Onboarding = () => {
         hour: h,
         minute: min,
         place: birthPlace,
-        latitude: birthCoordinates.latitude || 0,
-        longitude: birthCoordinates.longitude || 0,
-        timezone: calculateTimezone(birthCoordinates.longitude || 0)
+        latitude: coords.latitude,
+        longitude: coords.longitude,
+        timezone: calculateTimezone(coords.longitude)
       };
 
       await authAPI.updateProfile({ birth: birthData });
       await refetchUser();
-      await astroAPI.getNatal(birthData);
+      const natalResult = await astroAPI.getNatal(birthData);
+      if (!natalResult || !natalResult.data) {
+        throw new Error('No data received from astrology API');
+      }
       router.push('/home');
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to calculate your chart.');
+      setError(err.response?.data?.message || err.message || 'Failed to calculate your chart.');
     } finally {
       setLoading(false);
     }
@@ -173,9 +239,27 @@ const Onboarding = () => {
                     <TextInput 
                       placeholder="SEARCH CITY, COUNTRY..." 
                       value={birthPlace} 
-                      onChangeText={setBirthPlace} 
+                      onChangeText={handlePlaceChange} 
                       style={styles.inputField} 
                     />
+
+                    {suggestions.length > 0 && (
+                      <View style={styles.suggestionsContainer}>
+                        {suggestions.map((item: any) => (
+                          <TouchableOpacity
+                            key={item.place_id}
+                            style={styles.suggestionItem}
+                            onPress={() => {
+                              setBirthPlace(item.display_name);
+                              setBirthCoordinates({ latitude: parseFloat(item.lat), longitude: parseFloat(item.lon) });
+                              setSuggestions([]);
+                            }}
+                          >
+                            <Text style={styles.suggestionText}>{item.display_name}</Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    )}
 
                     <TouchableOpacity 
                       style={styles.calculateButton} 
@@ -295,6 +379,9 @@ const styles = StyleSheet.create({
   form: { width: '100%' },
   inputLabel: { fontSize: 11, fontWeight: '900', color: '#334155', marginBottom: 8, marginTop: 5, letterSpacing: 1 },
   inputField: { backgroundColor: '#f1f5f9', borderRadius: 15, padding: isMobile ? 14 : 16, fontSize: 14, color: '#0f172a', borderWidth: 1, borderColor: '#e2e8f0' },
+  suggestionsContainer: { backgroundColor: '#fff', borderRadius: 15, marginTop: 5, maxHeight: 150, borderWidth: 1, borderColor: '#e2e8f0' },
+  suggestionItem: { padding: 12, borderBottomWidth: 1, borderBottomColor: '#f1f5f9' },
+  suggestionText: { fontSize: 14, color: '#0f172a' },
   calculateButton: { backgroundColor: '#2e1065', borderRadius: 35, padding: 18, alignItems: 'center', marginTop: 30 },
   buttonText: { color: '#fff', fontSize: 14, fontWeight: '900', letterSpacing: 1 },
   errorBox: { backgroundColor: '#fecaca', padding: 12, borderRadius: 12, marginBottom: 20, borderWidth: 1, borderColor: '#ef4444' },

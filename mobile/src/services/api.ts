@@ -1,7 +1,10 @@
-const API_BASE_URL = 'http://localhost:5000'; // Adjust as needed
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
+
+const API_BASE_URL = 'http://localhost:5000';
 
 const apiRequest = async (endpoint: string, options: RequestInit = {}) => {
-  const token = localStorage.getItem('token');
+  const token = await AsyncStorage.getItem('token');
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...options.headers as Record<string, string>,
@@ -24,10 +27,33 @@ const apiRequest = async (endpoint: string, options: RequestInit = {}) => {
   return response.json();
 };
 
+const EXTERNAL_HOROSCOPE_BASE = 'https://freehoroscopeapi.com/api/v1';
+
+const externalRequest = async (endpoint: string) => {
+  const response = await fetch(`${EXTERNAL_HOROSCOPE_BASE}${endpoint}`);
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.message || `Horoscope API error! status: ${response.status}`);
+  }
+
+  return response.json();
+};
+
+export const horoscopeAPI = {
+  getDaily: (sign: string) => apiRequest(`/api/astro/horoscope/daily?sign=${encodeURIComponent(sign)}`),
+  getWeekly: (sign: string) => apiRequest(`/api/astro/horoscope/weekly?sign=${encodeURIComponent(sign)}`),
+  getMonthly: (sign: string) => apiRequest(`/api/astro/horoscope/monthly?sign=${encodeURIComponent(sign)}`),
+};
+
 export const authAPI = {
   register: (userData: any) => apiRequest('/api/users/register', {
     method: 'POST',
-    body: JSON.stringify(userData),
+    body: JSON.stringify({
+      name: userData.fullName,
+      email: userData.email,
+      password: userData.password
+    }),
   }),
   login: (credentials: any) => apiRequest('/api/users/login', {
     method: 'POST',
@@ -56,10 +82,7 @@ export const astroAPI = {
 };
 
 export const aiAPI = {
-  generateReading: (data: any) => apiRequest('/api/ai/reading', {
-    method: 'POST',
-    body: JSON.stringify(data),
-  }),
+  // generateReading removed - not used
 };
 
 export const destinyAPI = {

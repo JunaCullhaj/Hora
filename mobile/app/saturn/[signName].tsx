@@ -56,7 +56,7 @@ const Saturn = () => {
           longitude: user.birth.longitude || 0,
           timezone: user.birth.timezone || 0
         });
-        const planetInfo = response.data?.data?.planets?.find((p: any) => p.name === 'Saturn');
+        const planetInfo = response.data?.planets?.find((p: any) => p.name === 'Saturn');
         if (planetInfo?.sign) setSatSign(planetInfo.sign);
       } catch (err) {
         console.error("Saturn Fetch Error:", err);

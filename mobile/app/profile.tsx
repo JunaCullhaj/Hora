@@ -79,8 +79,8 @@ const Profile = () => {
         timezone: user!.birth!.timezone || 0
       });
 
-      if (response.data?.data) {
-        const astroData = response.data.data;
+      if (response.data) {
+        const astroData = response.data;
         setSunSign(astroData.sunSign || 'Unknown');
         setMoonSign(astroData.moonSign || 'Unknown');
         setAscendant(astroData.ascendant || 'Unknown');
@@ -115,7 +115,28 @@ const Profile = () => {
         }
       };
 
+      // Update profile in database
       await authAPI.updateProfile(updateData);
+
+      // Recalculate astrology data with new birth info
+      const response = await astroAPI.getNatal({
+        date: dateVal,
+        month: month,
+        year: year,
+        hour: hour,
+        minute: minute,
+        latitude: formData.latitude,
+        longitude: formData.longitude,
+        timezone: Math.round(formData.longitude / 15)
+      });
+
+      // Update astrology signs if calculation succeeded
+      if (response.data) {
+        setSunSign(response.data.sunSign || 'Unknown');
+        setMoonSign(response.data.moonSign || 'Unknown');
+        setAscendant(response.data.ascendant || 'Unknown');
+      }
+
       setIsEditing(false);
       Alert.alert('Cosmic Update', 'Your records have been updated in the stars.');
     } catch (err: any) {

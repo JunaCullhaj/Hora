@@ -1,6 +1,20 @@
-const { getNatalBasics } = require('../utils/astroAPI');
+const axios = require('axios');
+const { getNatalBasics, getSynastry, getTransits } = require('../utils/astroAPI');
 const { getUserAstroData } = require('../utils/getUserAstroData');
 const { buildAstrocartographyLines } = require('../utils/astrocartography');
+
+const EXTERNAL_HOROSCOPE_BASE = 'https://freehoroscopeapi.com/api/v1';
+
+// Map 3-letter sign abbreviations to full names
+const SIGN_MAP = {
+  'Ari': 'Aries', 'Tau': 'Taurus', 'Gem': 'Gemini', 'Can': 'Cancer',
+  'Leo': 'Leo', 'Vir': 'Virgo', 'Lib': 'Libra', 'Sco': 'Scorpio',
+  'Sag': 'Sagittarius', 'Cap': 'Capricorn', 'Aqu': 'Aquarius', 'Pis': 'Pisces'
+};
+
+function normalizeSign(sign) {
+  return SIGN_MAP[sign] || sign;
+}
 
 async function natal(req, res) {
   try {
@@ -19,11 +33,11 @@ async function natal(req, res) {
 
     // Extract ascendant - handle different response formats
     if (natalData.ascendant?.sign) {
-      ascendant = natalData.ascendant.sign;
+      ascendant = normalizeSign(natalData.ascendant.sign);
     } else if (typeof natalData.ascendant === 'string') {
-      ascendant = natalData.ascendant;
+      ascendant = normalizeSign(natalData.ascendant);
     } else if (natalData.ascendant?.name) {
-      ascendant = natalData.ascendant.name;
+      ascendant = normalizeSign(natalData.ascendant.name);
     }
 
     // Extract sun and moon signs from planets array
@@ -38,8 +52,8 @@ async function natal(req, res) {
         p.body === 'Moon' || p.body === 'MOON'
       );
       
-      if (sunPlanet?.sign) sunSign = sunPlanet.sign;
-      if (moonPlanet?.sign) moonSign = moonPlanet.sign;
+      if (sunPlanet?.sign) sunSign = normalizeSign(sunPlanet.sign);
+      if (moonPlanet?.sign) moonSign = normalizeSign(moonPlanet.sign);
     }
 
     // Extract all planets from rawData
@@ -47,12 +61,13 @@ async function natal(req, res) {
     if (natalData.planets && Array.isArray(natalData.planets)) {
       natalData.planets.forEach(p => {
         const planetName = p.name || p.body || 'Unknown';
-        const planetSign = p.sign || 'Unknown';
-        const planetDegree = p.full_degree || p.degree || p.longitude || 0;
+        const planetSign = normalizeSign(p.sign) || 'Unknown';
+        const planetFullDegree = p.full_degree || p.longitude || 0;
+        const planetDegree = p.degree || (planetFullDegree % 30);
         allPlanets.push({
           name: planetName,
           sign: planetSign,
-          full_degree: planetDegree,
+          full_degree: planetFullDegree,
           degree: planetDegree
         });
       });
@@ -75,6 +90,34 @@ async function natal(req, res) {
   }
 }
 
+async function getHoroscope(req, res) {
+  try {
+    const { period } = req.params;
+    const { sign } = req.query;
+
+    if (!sign) {
+      return res.status(400).json({ message: 'Missing required sign query parameter' });
+    }
+
+    const normalizedPeriod = period?.toLowerCase();
+    const allowed = ['daily', 'weekly', 'monthly'];
+    if (!allowed.includes(normalizedPeriod)) {
+      return res.status(400).json({ message: 'Invalid period. Use daily, weekly, or monthly.' });
+    }
+
+    const response = await axios.get(`${EXTERNAL_HOROSCOPE_BASE}/get-horoscope/${normalizedPeriod}`, {
+      params: { sign }
+    });
+
+    return res.json(response.data);
+  } catch (err) {
+    console.error('astroController.getHoroscope error:', err.message || err);
+    const status = err.response?.status || 500;
+    const message = err.response?.data?.message || err.message || 'Horoscope fetch error';
+    return res.status(status).json({ message, error: err.response?.data || err.message });
+  }
+}
+
 module.exports = { natal };
 
 async function astrocartography(req, res) {
@@ -92,3 +135,54 @@ async function astrocartography(req, res) {
 }
 
 module.exports.astrocartography = astrocartography;
+
+async function synastry(req, res) {
+  try {
+    const { person1, person2 } = req.body;
+    
+    // person1 and person2 should have birth details
+    if (!person1 || !person2) {
+      return res.status(400).json({ message: 'Missing person1 or person2 data' });
+    }
+
+    // Get synastry data using Free Astro API
+    const synastryData = await getSynastry(person1, person2);
+
+    return res.json({ 
+      message: 'OK', 
+      synastry: synastryData
+    });
+  } catch (err) {
+    console.error('astroController.synastry error:', err.message);
+    return res.status(500).json({ message: 'Synastry error', error: err.message });
+  }
+}
+
+module.exports.synastry = synastry;
+module.exports.getHoroscope = getHoroscope;
+
+async function transits(req, res) {
+  try {
+    const { birthData } = req.body;
+    
+    if (!birthData) {
+      return res.status(400).json({ message: 'Missing birth data' });
+    }
+
+    // Get current date/time
+    const now = new Date();
+    
+    const transitData = await getTransits(birthData, now);
+
+    return res.json({ 
+      message: 'OK', 
+      currentDate: now.toISOString(),
+      transits: transitData 
+    });
+  } catch (err) {
+    console.error('astroController.transits error:', err.message);
+    return res.status(500).json({ message: 'Transits error', error: err.message });
+  }
+}
+
+module.exports.transits = transits;

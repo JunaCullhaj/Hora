@@ -4,7 +4,7 @@ const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 
 const generateToken = (userId) => {
-  return jwt.sign({ userId }, process.env.JWT_SECRET || 'supersecretkey', {
+  return jwt.sign({ userId }, process.env.JWT_SECRET, {
     expiresIn: '7d'
   });
 };
@@ -84,9 +84,10 @@ const googleAuthCallback = async (req, res) => {
     // Generate JWT
     const token = generateToken(user._id);
 
-    // Redirect back to frontend onboarding page with token for client to pick up
+    // Redirect back to frontend, sending users with saved birth data directly to home
     const frontend = process.env.FRONTEND_URL || (process.env.VITE_API_URL ? process.env.VITE_API_URL : 'http://localhost:5173');
-    const redirectUrl = `${frontend}/onboarding?token=${token}`;
+    const targetPath = user.birth?.date && user.birth?.place ? '/home' : '/onboarding';
+    const redirectUrl = `${frontend}${targetPath}?token=${token}`;
     return res.redirect(redirectUrl);
   } catch (error) {
     const errDetail = error.response?.data || error.message || error;

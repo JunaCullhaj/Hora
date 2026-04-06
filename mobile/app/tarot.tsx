@@ -70,7 +70,7 @@ const Tarot = () => {
 
     try {
       const response = await astroAPI.post('/api/ai/tarot', { cards: selection });
-      setReading(response.data.reading || response.data.interpretation);
+      setReading(response.reading || response.interpretation);
     } catch (error) {
       setReading("The cosmic frequency was interrupted. Please shuffle again to reconnect.");
     } finally {

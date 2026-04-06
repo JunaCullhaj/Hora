@@ -51,10 +51,6 @@ async function getNatal(payload) {
 }
 
 // AI Reading
-async function generateReading(payload) {
-  return http('POST', '/api/ai/reading', payload);
-}
-
 async function interpretDream(payload) {
   return http('POST', '/api/ai/dream', payload);
 }
@@ -88,7 +84,6 @@ module.exports = {
   getMe,
   updateProfile,
   getNatal,
-  generateReading,
   generateHumanDesign
   ,interpretDream
   ,pastLife

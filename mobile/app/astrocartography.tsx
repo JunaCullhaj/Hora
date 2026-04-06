@@ -66,7 +66,7 @@ const Astrocartography = () => {
           latitude: user.birth.latitude || 0, longitude: user.birth.longitude || 0,
           timezone: user.birth.timezone || 0
         });
-        if (response.data?.astrocartography?.lines) setAstroData(response.data);
+        if (response.astrocartography?.lines) setAstroData(response);
       } catch (err) {
         console.error('API Error:', err);
       } finally {
@@ -115,8 +115,14 @@ const Astrocartography = () => {
                 <View style={styles.webFallback}>
                   <Globe color="#a855f7" size={isMobile ? 48 : 64} strokeWidth={1} />
                   <Text style={styles.webFallbackText}>
-                    Interactive Maps are exclusive to the {"\n"}
+                    Interactive maps are exclusive to the {"\n"}
                     <Text style={{fontWeight: '900', color: '#fff'}}>Native Mobile Experience.</Text>
+                  </Text>
+                  <Text style={[styles.webFallbackText, {fontSize: 12, marginTop: 10, color: '#666'}]}>
+                    Platform: {Platform.OS} | Current: Web Mode
+                  </Text>
+                  <Text style={[styles.webFallbackText, {fontSize: 10, marginTop: 5, color: '#999'}]}>
+                    Your astrocartography summary is available below.
                   </Text>
                 </View>
               ) : (
@@ -148,6 +154,19 @@ const Astrocartography = () => {
                 </MapView>
               )}
             </View>
+            {Platform.OS === 'web' && (
+              <View style={styles.webSummary}>
+                <Text style={styles.summaryHeading}>Astrocartography Line Summary</Text>
+                {astroData?.astrocartography?.lines?.slice(0, 8).map((line: any, index: number) => (
+                  <View key={index} style={styles.summaryItem}>
+                    <Text style={styles.summaryLabel}>{line.body} {line.type}</Text>
+                    <Text style={styles.summaryText}>
+                      {line.description || `Coordinates start at ${line.coordinates?.[0]?.[0]?.toFixed?.(2)}, ${line.coordinates?.[0]?.[1]?.toFixed?.(2)}`}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            )}
 
             {/* Legend Section */}
             <View style={styles.legendContainer}>
@@ -232,6 +251,11 @@ const styles = StyleSheet.create({
   map: { width: '100%', height: '100%' },
   webFallback: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20 },
   webFallbackText: { color: '#94a3b8', textAlign: 'center', fontSize: isMobile ? 16 : 20, marginTop: 15, lineHeight: 26 },
+  webSummary: { marginTop: 25, gap: 14 },
+  summaryHeading: { color: '#fff', fontSize: 14, fontWeight: '900', letterSpacing: 1.5, marginBottom: 10, textTransform: 'uppercase' },
+  summaryItem: { backgroundColor: 'rgba(255,255,255,0.04)', borderColor: 'rgba(168,85,247,0.2)', borderWidth: 1, borderRadius: 18, padding: 16, marginBottom: 12 },
+  summaryLabel: { color: '#fff', fontSize: 13, fontWeight: '700', marginBottom: 6 },
+  summaryText: { color: '#cbd5e1', fontSize: 12, lineHeight: 18 },
 
   legendContainer: { marginTop: 30, paddingVertical: 25, borderTopWidth: 1, borderColor: 'rgba(255,255,255,0.05)' },
   legendHeading: { color: '#fff', fontSize: 11, fontWeight: '900', marginBottom: 15, letterSpacing: 2, textAlign: 'center' },

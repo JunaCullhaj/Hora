@@ -31,7 +31,9 @@ const DestinyMatrix = () => {
       try {
         const birthDateISO = new Date(Date.UTC(user.birth.year, user.birth.month - 1, user.birth.date)).toISOString();
         const response = await destinyAPI.calculateDestinyMatrix({ name: user.name, birthDateISO });
-        if (response.data?.data) setMatrixData(response.data.data);
+        if (response?.data) {
+          setMatrixData(response.data);
+        }
       } catch (err) {
         console.error(err);
       } finally {

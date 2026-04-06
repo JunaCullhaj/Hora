@@ -31,19 +31,31 @@ const Login = () => {
 
   const handleSubmit = async () => {
     setError('');
+
+    if (!email.trim()) {
+      setError('Email is required');
+      return;
+    }
+
+    if (!password.trim()) {
+      setError('Password is required');
+      return;
+    }
+
     setLoading(true);
     try {
       await login({ email, password });
       router.push('/onboarding'); 
     } catch (err: any) {
-      setError(err.message || 'Login failed');
+      const errorMsg = err.message || 'Login failed';
+      setError(errorMsg);
     } finally {
       setLoading(false);
     }
   };
 
   const handleGoogleLogin = () => {
-    const base = 'http://localhost:5000'; 
+    const base = Platform.OS === 'web' ? 'http://localhost:5000' : (process.env.API_URL?.replace('/api', '') || 'http://192.168.0.179:5000');
     Linking.openURL(`${base}/auth/google`);
   };
 

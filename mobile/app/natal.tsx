@@ -10,7 +10,6 @@ import {
   Platform
 } from 'react-native';
 import { Stack } from 'expo-router';
-import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '@/src/contexts/AuthContext';
 import { astroAPI } from '@/src/services/api';
 
@@ -30,7 +29,6 @@ const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const isMobile = SCREEN_WIDTH < 768;
 
 const Natal = () => {
-  const navigation = useNavigation<any>();
   const { user } = useAuth();
   const scrollY = useRef(new Animated.Value(0)).current;
 
@@ -66,6 +64,52 @@ const Natal = () => {
     }
   };
 
+  const [selectedPlacement, setSelectedPlacement] = useState<any>(null);
+
+  const signPhrase = (sign: string) => {
+    const phrases: any = {
+      Aries: 'with bold leadership and courage',
+      Taurus: 'with grounded stability and endurance',
+      Gemini: 'with curious communication and flexibility',
+      Cancer: 'with intuitive sensitivity and care',
+      Leo: 'with radiant creativity and confidence',
+      Virgo: 'with practical precision and discernment',
+      Libra: 'with graceful balance and charm',
+      Scorpio: 'with deep power and transformation',
+      Sagittarius: 'with adventurous optimism and vision',
+      Capricorn: 'with disciplined ambition and structure',
+      Aquarius: 'with innovative independence and insight',
+      Pisces: 'with compassionate imagination and flow',
+      MC: 'focused on public purpose and reputation',
+    };
+    return phrases[sign] || 'with a distinct energetic influence';
+  };
+
+  const placementPhrase = (name: string) => {
+    const descriptions: any = {
+      Sun: 'your core identity and vital life force',
+      Moon: 'your emotional nature and inner world',
+      Mercury: 'your mind, communication, and reason',
+      Venus: 'your values, harmony, and relationships',
+      Mars: 'your drive, courage, and willpower',
+      Jupiter: 'your growth, luck, and beliefs',
+      Saturn: 'your discipline, focus, and lessons',
+      Uranus: 'your innovation, change, and rebellion',
+      Neptune: 'your imagination, dreams, and intuition',
+      Pluto: 'your transformation, power, and regeneration',
+      Chiron: 'your healing journey and inner wounds',
+      NorthNode: 'your soul direction and future pattern',
+      Lilith: 'your untamed edge and hidden desire',
+      Ascendant: 'your outward persona and first impression',
+      Midheaven: 'your public mission and reputation',
+    };
+    return descriptions[name] || 'a key area of your chart';
+  };
+
+  const getPlacementExplanation = (name: string, sign: string) => {
+    return `${name} in ${sign} shows ${placementPhrase(name)} ${signPhrase(sign)}.`;
+  };
+
   useEffect(() => {
     const fetchNatalChart = async () => {
       if (!user?.birth?.date) { setLoading(false); return; }
@@ -79,7 +123,7 @@ const Natal = () => {
           timezone,
         });
 
-        const data = response.data?.data;
+        const data = response.data;
         if (!data) throw new Error('No data');
 
         if (data.ascendant) setAscendantData({ sign: data.ascendant, longitude: 0 });
@@ -152,6 +196,18 @@ const Natal = () => {
               <NatalChartWheel planets={planets} houses={houses} ascendant={ascendantData} />
             </View>
 
+            {selectedPlacement ? (
+              <View style={styles.explanationCard}>
+                <Text style={styles.explanationTitle}>{`${selectedPlacement.name} in ${selectedPlacement.sign}`}</Text>
+                <Text style={styles.explanationText}>{selectedPlacement.description}</Text>
+              </View>
+            ) : (
+              <View style={styles.explanationCard}>
+                <Text style={styles.explanationTitle}>Tap any planet or point</Text>
+                <Text style={styles.explanationText}>Select a chart placement to reveal a short explanation of how that energy is expressed.</Text>
+              </View>
+            )}
+
             {/* Side-by-Side Tables (2/3 and 1/3 split) - Stacks on Mobile */}
             <View style={styles.splitRow}>
               
@@ -171,7 +227,15 @@ const Natal = () => {
                   </View>
 
                   {planets.map((p, idx) => (
-                    <TouchableOpacity key={idx} style={styles.tableRow} onPress={() => navigation.navigate('Planet', { planet: p.name, sign: p.sign })}>
+                    <TouchableOpacity
+                      key={idx}
+                      style={styles.tableRow}
+                      onPress={() => setSelectedPlacement({
+                        name: p.name,
+                        sign: p.sign,
+                        description: getPlacementExplanation(p.name, p.sign),
+                      })}
+                    >
                       <View style={[styles.cell, { flex: isMobile ? 1.5 : 2, flexDirection: 'row', alignItems: 'center', gap: isMobile ? 6 : 10 }]}>
                         <View style={styles.miniIconCircle}>{p.icon}</View>
                         <Text style={[styles.mainCellText, isMobile && { fontSize: 11 }]}>{p.name.toUpperCase()}</Text>
@@ -228,7 +292,15 @@ const Natal = () => {
               </View>
 
               {points.map((p, idx) => (
-                <TouchableOpacity key={idx} style={styles.tableRow} onPress={() => navigation.navigate(p.path)}>
+                <TouchableOpacity
+                  key={idx}
+                  style={styles.tableRow}
+                  onPress={() => setSelectedPlacement({
+                    name: p.name,
+                    sign: p.sign,
+                    description: getPlacementExplanation(p.name, p.sign),
+                  })}
+                >
                   <View style={[styles.cell, { flex: 2, flexDirection: 'row', alignItems: 'center', gap: isMobile ? 8 : 12 }]}>
                     <View style={[styles.miniIconCircle, { borderColor: 'rgba(245, 158, 11, 0.3)' }]}>{p.icon}</View>
                     <Text style={[styles.mainCellText, isMobile && { fontSize: 11 }]}>{p.name.toUpperCase()}</Text>
@@ -279,6 +351,26 @@ const styles = StyleSheet.create({
     borderWidth: 1, 
     borderColor: 'rgba(255,255,255,0.03)',
     width: isMobile ? SCREEN_WIDTH * 0.9 : 'auto'
+  },
+
+  explanationCard: {
+    backgroundColor: 'rgba(255,255,255,0.03)',
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.06)',
+    padding: isMobile ? 18 : 24,
+    marginBottom: isMobile ? 30 : 40,
+  },
+  explanationTitle: {
+    color: '#fff',
+    fontSize: isMobile ? 16 : 20,
+    fontWeight: '900',
+    marginBottom: 10,
+  },
+  explanationText: {
+    color: '#94a3b8',
+    fontSize: isMobile ? 13 : 16,
+    lineHeight: isMobile ? 20 : 24,
   },
 
   splitRow: { 

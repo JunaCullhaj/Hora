@@ -1,21 +1,28 @@
-const jwt = require('jsonwebtoken');
-const User = require('../models/User');
+// Authentication Middleware - JWT token verification and user attachment
+const jwt = require('jsonwebtoken'); // JWT library for token verification
+const User = require('../models/User'); // User model for database lookup
 
-// Middleware to verify JWT token
+// Middleware function to authenticate requests using JWT tokens
+// Verifies token from Authorization header and attaches user to request
+// @param {Object} req - Express request object
+// @param {Object} res - Express response object
+// @param {Function} next - Express next middleware function
 const authMiddleware = async (req, res, next) => {
   try {
-    // Get token from header
+    // Extract Authorization header from request
     const authHeader = req.header('Authorization');
     
+    // Check if Authorization header exists and starts with 'Bearer '
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
       return res.status(401).json({ 
         message: 'No token provided, authorization denied' 
       });
     }
 
-    // Extract token from "Bearer TOKEN"
+    // Extract token from "Bearer TOKEN" format (remove 'Bearer ' prefix)
     const token = authHeader.substring(7);
 
+    // Ensure token exists after extraction
     if (!token) {
       return res.status(401).json({ 
         message: 'No token provided, authorization denied' 
@@ -23,62 +30,89 @@ const authMiddleware = async (req, res, next) => {
     }
 
     try {
-      // Verify token
-      const decoded = jwt.verify(token, process.env.JWT_SECRET || 'c63df28ab7d44c0b197d4a79e7088cb03259968b67a9f112e70b520630ed63d126711d1da62e778c2dcba5ec0af20c6291d2bd36f49b049a85bda1227423c8a0');
+      // Verify JWT token using secret key from environment
+      const decoded = jwt.verify(
+        token, 
+        process.env.JWT_SECRET // JWT secret must be set in environment variables
+      );
       
-      // Get user from database
-      const user = await User.findById(decoded.userId).select('-password');
+      // Find user in database using decoded userId from token
+      const user = await User.findById(decoded.userId).select('-password'); // Exclude password field
       
+      // Check if user exists
       if (!user) {
         return res.status(401).json({ 
           message: 'Token is not valid, user not found' 
         });
       }
 
-      // Add user to request object
+      // Attach authenticated user to request object for use in route handlers
       req.user = user;
-      next();
+      next(); // Continue to next middleware/route handler
     } catch (error) {
+      // Token verification failed (expired, malformed, etc.)
       return res.status(401).json({ 
         message: 'Token is not valid' 
       });
     }
   } catch (error) {
-    console.error('Auth middleware error:', error);
+    console.error('Auth middleware error:', error); // Log unexpected errors
     res.status(500).json({ 
       message: 'Server error in authentication' 
     });
   }
 };
 
-// Optional auth middleware (doesn't fail if no token)
+// Optional authentication middleware - doesn't fail if no token provided
+// Useful for routes that work with or without authentication
+// @param {Object} req - Express request object
+// @param {Object} res - Express response object
+// @param {Function} next - Express next middleware function
 const optionalAuth = async (req, res, next) => {
   try {
+    // Extract Authorization header from request
     const authHeader = req.header('Authorization');
     
+    // Check if Authorization header exists and starts with 'Bearer '
     if (authHeader && authHeader.startsWith('Bearer ')) {
+      // Extract token from "Bearer TOKEN" format
       const token = authHeader.substring(7);
       
+      // Verify token exists after extraction
       if (token) {
         try {
-          const decoded = jwt.verify(token, process.env.JWT_SECRET || 'c63df28ab7d44c0b197d4a79e7088cb03259968b67a9f112e70b520630ed63d126711d1da62e778c2dcba5ec0af20c6291d2bd36f49b049a85bda1227423c8a0');
-          const user = await User.findById(decoded.userId).select('-password');
+          // Verify JWT token using secret key from environment
+          const decoded = jwt.verify(
+            token, 
+            process.env.JWT_SECRET // JWT secret must be set in environment variables
+          );
           
+          // Find user in database using decoded userId from token
+          const user = await User.findById(decoded.userId).select('-password'); // Exclude password field
+          
+          // If user exists, attach to request object
           if (user) {
             req.user = user;
           }
         } catch (error) {
-          // Token invalid, but continue without user
-          console.log('Optional auth: Invalid token');
+          // Token verification failed, but continue without authentication
+          // This is optional auth, so we don't fail the request
+          console.log('Optional auth: Invalid token'); // Log for debugging
         }
       }
     }
     
+    // Always continue to next middleware/route handler
+    // Request may or may not have req.user attached
     next();
   } catch (error) {
-    console.error('Optional auth middleware error:', error);
-    next();
+    console.error('Optional auth middleware error:', error); // Log unexpected errors
+    next(); // Continue even on error (optional auth)
   }
 };
 
-module.exports = { authMiddleware, optionalAuth };
+// Export middleware functions for use in routes
+// authMiddleware: Required authentication (fails without valid token)
+// optionalAuth: Optional authentication (continues without token)
+// requireAuth: Alias for authMiddleware (for clarity in route definitions)
+module.exports = { authMiddleware, optionalAuth, requireAuth: authMiddleware };

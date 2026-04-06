@@ -1,9 +1,9 @@
+// AI routes for astrology readings and chat functionality
 const express = require('express');
 const router = express.Router();
 const { optionalAuth, requireAuth } = require('../middleware/authMiddleware');
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 const {
-  generateReading,
   interpretDream,
   pastLifeReading,
   generalChat
@@ -11,16 +11,13 @@ const {
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 
-// POST /api/ai/reading — requires auth so reading is saved to the right user
-router.post('/reading', requireAuth, generateReading);
-
-// POST /api/ai/dream
+// POST /api/ai/dream - Interpret dreams (requires auth)
 router.post('/dream', requireAuth, interpretDream);
 
-// POST /api/ai/past-life
+// POST /api/ai/past-life - Past life astrology reading (requires auth)
 router.post('/past-life', requireAuth, pastLifeReading);
 
-// POST /api/ai/chat
+// POST /api/ai/chat - General AI chat with astrology context (optional auth)
 router.post('/chat', optionalAuth, generalChat);
 
 // POST /api/ai/tarot
@@ -44,21 +41,16 @@ Tone: Enigmatic, poetic, and encouraging. Use metaphors related to stars, shadow
 Do not use Markdown headers. Use bold text for card names.
     `.trim();
 
-    const model = genAI.getGenerativeModel({
-      model: process.env.GEMINI_MODEL || 'gemini-2.0-flash',
-      systemInstruction: 'You are a mystical tarot oracle. Be poetic, enigmatic, and deeply insightful.'
-    });
+    const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash" });
+    const result = await model.generateContent(prompt);
+    const reading = result.response.text();
 
-    const result = await model.generateContent({
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      generationConfig: { temperature: 0.9 }
-    });
-
-    res.json({ message: 'OK', reading: result.response.text() });
+    res.json({ message: 'OK', reading });
   } catch (err) {
     console.error('tarot error:', err.message);
     res.status(500).json({ message: 'Failed to generate tarot reading', error: err.message });
   }
 });
 
+// Export the router
 module.exports = router;

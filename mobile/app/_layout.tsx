@@ -42,7 +42,7 @@ export default function RootLayout() {
 
           {/* New Profile Route */}
           <Stack.Screen 
-            name="Profile" 
+            name="profile" 
             options={{ 
               title: 'Your Profile',
               headerBackTitle: 'Back',
@@ -52,7 +52,7 @@ export default function RootLayout() {
 
           {/* New AI Chatbot Route */}
           <Stack.Screen 
-            name="AIChatbot" 
+            name="aIChatbot" 
             options={{ 
               title: 'AI Astrology Guide',
               headerRight: () => null, // Placeholder for future icons

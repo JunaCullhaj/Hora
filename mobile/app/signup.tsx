@@ -32,13 +32,28 @@ const SignUp = () => {
   const handleSubmit = async () => {
     setError('');
     
+    if (!fullName.trim()) {
+      setError('Full name is required');
+      return;
+    }
+
+    if (!email.trim()) {
+      setError('Email is required');
+      return;
+    }
+
     if (password !== confirmPassword) {
       setError('Passwords do not match');
       return;
     }
 
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters');
+    if (password.length < 8) {
+      setError('Password must be at least 8 characters long');
+      return;
+    }
+
+    if (email && !email.match(/^\w+(([.-]?\w+)*@\w+([.-]?\w+)*(\.\w{2,3})+)$/)) {
+      setError('Please provide a valid email address');
       return;
     }
 
@@ -47,7 +62,8 @@ const SignUp = () => {
       await register({ fullName, email, password });
       router.push('/onboarding');
     } catch (err: any) {
-      setError(err.message || 'Sign up failed. Please try again.');
+      const errorMsg = err.message || 'Sign up failed. Please try again.';
+      setError(errorMsg);
     } finally {
       setLoading(false);
     }

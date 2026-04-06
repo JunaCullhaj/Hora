@@ -60,9 +60,15 @@ const Soulmate = () => {
 
   const getSign = (dateStr: string) => {
     if (!dateStr) return null;
-    const date = new Date(dateStr);
-    const m = date.getMonth() + 1;
-    const d = date.getDate();
+    const parts = dateStr.split('/');
+    if (parts.length !== 3) return null;
+    const d = parseInt(parts[0], 10);
+    const m = parseInt(parts[1], 10);
+    const y = parseInt(parts[2], 10);
+    if (isNaN(d) || isNaN(m) || isNaN(y)) return null;
+    const date = new Date(y, m - 1, d);
+    const month = date.getMonth() + 1;
+    const day = date.getDate();
     const signs = [
       { n: 'capricorn', s: [12, 22], e: [1, 19] }, { n: 'aquarius', s: [1, 20], e: [2, 18] },
       { n: 'pisces', s: [2, 19], e: [3, 20] }, { n: 'aries', s: [3, 21], e: [4, 19] },
@@ -180,7 +186,7 @@ const CompatibilityInput = ({ label, person, onChange, color }: any) => (
     />
     <TextInput 
       style={styles.input} 
-      placeholder="YYYY-MM-DD" 
+      placeholder="DD/MM/YYYY" 
       placeholderTextColor="#444" 
       value={person.date}
       keyboardType="numbers-and-punctuation"

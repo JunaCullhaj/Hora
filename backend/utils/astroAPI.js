@@ -1,20 +1,7 @@
-/**
- * astroAPI.js
- *
- * Priority 1: RapidAPI — "Calculate Birth Chart | Character Analysis | Daily Horoscope"
- *             by ltdbilgisam (Swiss Ephemeris precision).
- *             Add to .env:  RAPIDAPI_KEY=your_key_here
- *
- * Priority 2: Local VSOP87 mean-element math — no network required.
- *             Sun + Moon: Meeus Ch.25/47 (<1 arcmin accuracy)
- *             Other planets: VSOP87 mean elements (~0.5–1° accuracy, fine for 30°-wide signs)
- */
-
 const axios = require('axios');
 
-const RAPIDAPI_KEY  = process.env.RAPIDAPI_KEY;
-const RAPIDAPI_HOST = 'calculate-birth-chart-character-analysis-daily-horoscope.p.rapidapi.com';
-const RAPIDAPI_URL  = `https://${RAPIDAPI_HOST}/calculateBirthChart`;
+const FREE_ASTRO_API_KEY = process.env.FREE_ASTRO_API_KEY;
+const FREE_ASTRO_BASE_URL = 'https://api.freeastroapi.com';
 
 // ─── Zodiac helpers ──────────────────────────────────────────────────────────
 
@@ -27,91 +14,101 @@ const normDeg     = d => ((d % 360) + 360) % 360;
 const signFromDeg = d => SIGNS[Math.floor(normDeg(d) / 30) % 12];
 const toR         = d => d * Math.PI / 180;
 
-// ─── RapidAPI integration ────────────────────────────────────────────────────
-
 /**
- * Convert our internal input to the API's expected request body.
- * birthDate: "YYYY-MM-DD", birthTime: "HH:MM", timezone: IANA string
- *
- * The caller passes timezone as either an IANA string ("Europe/Istanbul")
- * or a numeric UTC offset. We handle both.
+ * Convert our internal input to the Free Astro API's expected request body.
  */
-function toRapidAPIPayload({ date, month, year, hour = 0, minute = 0, latitude, longitude, timezone }) {
-  const pad  = n => String(n).padStart(2, '0');
-  const birthDate = `${year}-${pad(month)}-${pad(date)}`;
-  const birthTime = `${pad(hour)}:${pad(minute)}`;
-
-  // Accept IANA timezone strings directly; numeric offsets fall back to UTC
-  const tz = (typeof timezone === 'string' && timezone.includes('/'))
-    ? timezone
-    : 'UTC';
-
-  return { birthDate, birthTime, lat: latitude, lon: longitude, timezone: tz, lang: 'en' };
+function toFreeAstroPayload({ date, month, year, hour = 0, minute = 0, latitude, longitude, timezone }) {
+  return {
+    name: 'User',
+    year: year,
+    month: month,
+    day: date,
+    time_known: true,
+    hour: hour,
+    minute: minute,
+    city: 'New York', // Required field, will be overridden by lat/lng
+    lat: latitude,
+    lng: longitude,
+    tz_str: typeof timezone === 'number' ? 'UTC' : (timezone || 'AUTO'),
+    house_system: 'placidus',
+    zodiac_type: 'tropical'
+  };
 }
 
 /**
- * Normalise the API response into our internal shape:
+ * Normalise the Free Astro API response into our internal shape:
  * { planets: [{name, sign, full_degree, degree}], houses: [...], ascendant: {sign, degree, longitude} }
- *
- * API response planets shape: { Sun: {sign, degree, longitude}, Moon: {...}, ... }
- * API response houses shape:  { Ascendant: {sign, degree, longitude}, MC: {...} }
  */
-function normaliseRapidAPIResponse(data) {
+function normaliseFreeAstroResponse(data) {
   const result = data.result ?? data;
 
   // ── Planets ──
-  const rawPlanets = result.planets ?? {};
+  const rawPlanets = result.planets ?? [];
   const PLANET_ORDER = ['Sun','Moon','Mercury','Venus','Mars','Jupiter','Saturn','Uranus','Neptune','Pluto','Chiron','NorthNode','Lilith'];
-  
+
   const planets = PLANET_ORDER
-    .filter(name => rawPlanets[name])
+    .filter(name => {
+      const planet = rawPlanets.find(p => p.name === name || p.id === name.toLowerCase());
+      return planet;
+    })
     .map(name => {
-      const p = rawPlanets[name];
+      const p = rawPlanets.find(p => p.name === name || p.id === name.toLowerCase());
+      if (!p) return null;
+
+      const abs_pos = p.abs_pos ?? 0;
+      const pos = p.pos ?? (abs_pos % 30);
+
       return {
         name,
-        sign:        p.sign,
-        full_degree: p.longitude,
-        degree:      p.longitude,
+        sign: p.sign ?? signFromDeg(abs_pos),
+        full_degree: abs_pos,
+        degree: pos,
       };
-    });
+    })
+    .filter(Boolean);
 
-  // ── Houses (API only returns Ascendant + MC) ──
-  const rawHouses = result.houses ?? {};
-  const houses = Object.entries(rawHouses).map(([name, h], idx) => ({
-    id:        name === 'Ascendant' ? 1 : name === 'MC' ? 10 : idx + 1,
-    name,
-    sign:      h.sign,
-    longitude: h.longitude,
-    degree:    h.longitude % 30,
+  // ── Houses ──
+  const rawHouses = result.houses ?? [];
+  const houses = rawHouses.map(h => ({
+    id: h.house,
+    name: h.house.toString(),
+    sign: h.sign ?? signFromDeg(h.abs_pos ?? 0),
+    longitude: h.abs_pos ?? 0,
+    degree: h.pos ?? ((h.abs_pos ?? 0) % 30),
   }));
 
   // ── Ascendant ──
-  const rawAsc   = rawHouses.Ascendant ?? {};
-  const ascendant = {
-    sign:      rawAsc.sign      ?? signFromDeg(rawAsc.longitude ?? 0),
-    degree:    (rawAsc.longitude ?? 0) % 30,
-    longitude: rawAsc.longitude ?? 0,
+  const rawAngles = result.angles_details ?? result.angles ?? {};
+  const ascendant = rawAngles.asc ? {
+    sign: rawAngles.asc.sign ?? signFromDeg(rawAngles.asc.abs_pos ?? 0),
+    degree: rawAngles.asc.pos ?? ((rawAngles.asc.abs_pos ?? 0) % 30),
+    longitude: rawAngles.asc.abs_pos ?? 0,
+  } : {
+    sign: signFromDeg(result.angles?.asc ?? 0),
+    degree: (result.angles?.asc ?? 0) % 30,
+    longitude: result.angles?.asc ?? 0,
   };
 
-  return { planets, houses, ascendant, source: 'rapidapi-bilgisam' };
+  return { planets, houses, ascendant, source: 'freeastroapi' };
 }
 
-async function fetchRapidAPI(input) {
-  const payload = toRapidAPIPayload(input);
-  const { data } = await axios.post(RAPIDAPI_URL, payload, {
+async function fetchFreeAstro(endpoint, input) {
+  const payload = toFreeAstroPayload(input);
+  const url = `${FREE_ASTRO_BASE_URL}${endpoint}`;
+
+  const { data } = await axios.post(url, payload, {
     headers: {
-      'Content-Type':    'application/json',
-      'X-RapidAPI-Key':  RAPIDAPI_KEY,
-      'X-RapidAPI-Host': RAPIDAPI_HOST,
+      'Content-Type': 'application/json',
+      'x-api-key': FREE_ASTRO_API_KEY,
     },
     timeout: 20000,
   });
 
-  if (data.result?.errors?.length) {
-    throw new Error(`API errors: ${JSON.stringify(data.result.errors)}`);
+  if (data.error) {
+    throw new Error(`API error: ${data.error}`);
   }
 
-  return normaliseRapidAPIResponse(data);
+  return normaliseFreeAstroResponse(data);
 }
 
 // ─── Local VSOP87 fallback ───────────────────────────────────────────────────
@@ -273,13 +270,13 @@ function computeLocalNatal({ date, month, year, hour = 0, minute = 0,
 // ─── Public API ───────────────────────────────────────────────────────────────
 
 async function getNatalBasics(input) {
-  if (RAPIDAPI_KEY) {
+  if (FREE_ASTRO_API_KEY) {
     try {
-      const result = await fetchRapidAPI(input);
-      console.log('[astroAPI] using RapidAPI (ltdbilgisam)');
+      const result = await fetchFreeAstro('/api/v1/natal/calculate', input);
+      console.log('[astroAPI] using Free Astro API');
       return result;
     } catch (err) {
-      console.warn('[astroAPI] RapidAPI failed:', err.response?.data ?? err.message);
+      console.warn('[astroAPI] Free Astro API failed:', err.response?.data ?? err.message);
     }
   }
 
@@ -287,6 +284,141 @@ async function getNatalBasics(input) {
   return computeLocalNatal(input);
 }
 
+async function getSynastry(person1, person2) {
+  if (FREE_ASTRO_API_KEY) {
+    try {
+      const payload = {
+        person_a: {
+          datetime: `${person1.year}-${String(person1.month).padStart(2, '0')}-${String(person1.date).padStart(2, '0')}T${String(person1.hour || 0).padStart(2, '0')}:${String(person1.minute || 0).padStart(2, '0')}:00`,
+          location: { lat: person1.latitude, lng: person1.longitude },
+          tz_str: typeof person1.timezone === 'number' ? 'UTC' : (person1.timezone || 'AUTO')
+        },
+        person_b: {
+          datetime: `${person2.year}-${String(person2.month).padStart(2, '0')}-${String(person2.date).padStart(2, '0')}T${String(person2.hour || 0).padStart(2, '0')}:${String(person2.minute || 0).padStart(2, '0')}:00`,
+          location: { lat: person2.latitude, lng: person2.longitude },
+          tz_str: typeof person2.timezone === 'number' ? 'UTC' : (person2.timezone || 'AUTO')
+        },
+        settings: {
+          aspect_set: 'major_plus'
+        }
+      };
+
+      const url = `${FREE_ASTRO_BASE_URL}/api/v1/western/synastrycards`;
+
+      const { data } = await axios.post(url, payload, {
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': FREE_ASTRO_API_KEY,
+        },
+        timeout: 20000,
+      });
+
+      if (data.error) {
+        throw new Error(`API error: ${data.error}`);
+      }
+
+      console.log('[astroAPI] using Free Astro API for synastry');
+      return data;
+    } catch (err) {
+      console.warn('[astroAPI] Free Astro API synastry failed:', err.response?.data ?? err.message);
+    }
+  }
+
+  // Fallback: calculate basic compatibility using local data
+  console.warn('[astroAPI] using local synastry fallback');
+  const natal1 = await getNatalBasics(person1);
+  const natal2 = await getNatalBasics(person2);
+  return calculateSynastryCompatibility(natal1, natal2);
+}
+
+async function getTransits(birthData, currentDate = new Date()) {
+  if (FREE_ASTRO_API_KEY) {
+    try {
+      const payload = {
+        natal: {
+          name: 'User',
+          year: birthData.year,
+          month: birthData.month,
+          day: birthData.date,
+          hour: birthData.hour || 0,
+          minute: birthData.minute || 0,
+          lat: birthData.latitude,
+          lng: birthData.longitude,
+          tz_str: typeof birthData.timezone === 'number' ? 'UTC' : (birthData.timezone || 'AUTO')
+        },
+        transit_date: currentDate.toISOString(),
+        current_lat: birthData.latitude,
+        current_lng: birthData.longitude,
+        tz_str: typeof birthData.timezone === 'number' ? 'UTC' : (birthData.timezone || 'AUTO')
+      };
+
+      const url = `${FREE_ASTRO_BASE_URL}/api/v1/transits/calculate`;
+
+      const { data } = await axios.post(url, payload, {
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': FREE_ASTRO_API_KEY,
+        },
+        timeout: 20000,
+      });
+
+      if (data.error) {
+        throw new Error(`API error: ${data.error}`);
+      }
+
+      console.log('[astroAPI] using Free Astro API for transits');
+      return data;
+    } catch (err) {
+      console.warn('[astroAPI] Free Astro API transits failed:', err.response?.data ?? err.message);
+    }
+  }
+
+  // Fallback: just return current planetary positions
+  console.warn('[astroAPI] using local transits fallback');
+  return await getNatalBasics({
+    date: currentDate.getDate(),
+    month: currentDate.getMonth() + 1,
+    year: currentDate.getFullYear(),
+    hour: currentDate.getHours(),
+    minute: currentDate.getMinutes(),
+    latitude: birthData.latitude || 0,
+    longitude: birthData.longitude || 0,
+    timezone: birthData.timezone || 0
+  });
+}
+
+function calculateSynastryCompatibility(natal1, natal2) {
+  // Simple compatibility calculation based on sun-moon aspects
+  const sun1 = natal1.planets.find(p => p.name === 'Sun');
+  const moon1 = natal1.planets.find(p => p.name === 'Moon');
+  const sun2 = natal2.planets.find(p => p.name === 'Sun');
+  const moon2 = natal2.planets.find(p => p.name === 'Moon');
+
+  let score = 50; // Base score
+
+  if (sun1 && sun2) {
+    const diff = Math.abs(sun1.full_degree - sun2.full_degree) % 360;
+    if (diff < 30 || diff > 330) score += 20; // Conjunction
+    else if (diff > 60 && diff < 120) score += 15; // Trine
+  }
+
+  if (moon1 && moon2) {
+    const diff = Math.abs(moon1.full_degree - moon2.full_degree) % 360;
+    if (diff < 30 || diff > 330) score += 15;
+  }
+
+  // Sun-moon interaspects
+  if (sun1 && moon2) {
+    const diff = Math.abs(sun1.full_degree - moon2.full_degree) % 360;
+    if (diff < 30 || diff > 330) score += 25; // Very compatible
+  }
+
+  return {
+    overallScore: Math.min(100, score),
+    description: score > 80 ? 'Excellent compatibility' : score > 60 ? 'Good compatibility' : 'Moderate compatibility'
+  };
+}
+
 const getComprehensiveNatal = getNatalBasics;
 
-module.exports = { getNatalBasics, getComprehensiveNatal };
+module.exports = { getNatalBasics, getComprehensiveNatal, getSynastry, getTransits };

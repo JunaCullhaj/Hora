@@ -56,8 +56,8 @@ const Home = () => {
           latitude: user.birth.latitude || 0, longitude: user.birth.longitude || 0,
           timezone: user.birth.timezone || 0
         });
-        if (response.data?.data) {
-          const astroData = response.data.data;
+        if (response.data) {
+          const astroData = response.data;
           setSunSign(astroData.sunSign || 'Sun Sign');
           setMoonSign(astroData.moonSign || 'Moon Sign');
           setAscendant(astroData.ascendant || 'Ascendant');

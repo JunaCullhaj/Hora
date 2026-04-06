@@ -54,7 +54,7 @@ const AscendantScreen = () => {
              longitude: user.birth.longitude || 0,
              timezone: user.birth.timezone || 0
           });
-          const fetchedSign = response.data?.data?.ascendant;
+          const fetchedSign = response.data?.ascendant;
           if (fetchedSign) setAscendantSign(normalizeSign(fetchedSign));
         } catch (err) {
           console.error('Failed to fetch:', err);
