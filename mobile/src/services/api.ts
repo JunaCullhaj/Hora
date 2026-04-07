@@ -8,11 +8,35 @@ const getBaseURL = () => {
 
 const API_BASE_URL = getBaseURL();
 
+/**
+ * Cross-platform token storage
+ * - Web: localStorage (synchronous, survives page refresh)
+ * - Native: AsyncStorage
+ */
+const tokenStorage = {
+  get: async (): Promise<string | null> => {
+    if (Platform.OS === 'web') return localStorage.getItem('token');
+    return AsyncStorage.getItem('token');
+  },
+  set: async (token: string): Promise<void> => {
+    if (Platform.OS === 'web') { localStorage.setItem('token', token); return; }
+    await AsyncStorage.setItem('token', token);
+  },
+  remove: async (): Promise<void> => {
+    if (Platform.OS === 'web') { localStorage.removeItem('token'); return; }
+    await AsyncStorage.removeItem('token');
+  },
+};
+
+/**
+ * Core Request Handler
+ */
 const apiRequest = async (endpoint: string, options: RequestInit = {}) => {
-  const token = await AsyncStorage.getItem('token');
+  const token = await tokenStorage.get();
+  
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
-    ...options.headers as Record<string, string>,
+    ...(options.headers as Record<string, string>),
   };
 
   if (token) {
@@ -32,43 +56,54 @@ const apiRequest = async (endpoint: string, options: RequestInit = {}) => {
   return response.json();
 };
 
-const EXTERNAL_HOROSCOPE_BASE = 'https://freehoroscopeapi.com/api/v1';
-
-const externalRequest = async (endpoint: string) => {
-  const response = await fetch(`${EXTERNAL_HOROSCOPE_BASE}${endpoint}`);
-
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.message || `Horoscope API error! status: ${response.status}`);
-  }
-
-  return response.json();
-};
-
-export const horoscopeAPI = {
-  getDaily: (sign: string) => apiRequest(`/api/astro/horoscope/daily?sign=${encodeURIComponent(sign)}`),
-  getWeekly: (sign: string) => apiRequest(`/api/astro/horoscope/weekly?sign=${encodeURIComponent(sign)}`),
-  getMonthly: (sign: string) => apiRequest(`/api/astro/horoscope/monthly?sign=${encodeURIComponent(sign)}`),
-};
-
+/**
+ * Auth API - Aligned with Backend Controller
+ */
 export const authAPI = {
-  register: (userData: any) => apiRequest('/api/users/register', {
-    method: 'POST',
-    body: JSON.stringify({
-      name: userData.fullName,
-      email: userData.email,
-      password: userData.password
-    }),
+  register: async (userData: any) => {
+    const data = await apiRequest('/api/users/register', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: userData.fullName,
+        email: userData.email,
+        password: userData.password,
+        birth: userData.birth,
+      }),
+    });
+    if (data?.token) await tokenStorage.set(data.token);
+    return data;
+  },
+
+  login: async (credentials: any) => {
+    const data = await apiRequest('/api/users/login', {
+      method: 'POST',
+      body: JSON.stringify(credentials),
+    });
+    if (data?.token) await tokenStorage.set(data.token);
+    return data;
+  },
+
+  getCurrentUser: () => apiRequest('/api/users/me', {
+    method: 'GET',
   }),
-  login: (credentials: any) => apiRequest('/api/users/login', {
-    method: 'POST',
-    body: JSON.stringify(credentials),
-  }),
-  getCurrentUser: () => apiRequest('/api/users/me'),
+
   updateProfile: (profileData: any) => apiRequest('/api/users/profile', {
     method: 'PUT',
     body: JSON.stringify(profileData),
   }),
+
+  deleteProfile: () => apiRequest('/api/users/profile', {
+    method: 'DELETE',
+  }),
+};
+
+/**
+ * Astrology & Horoscope APIs
+ */
+export const horoscopeAPI = {
+  getDaily:   (sign: string) => apiRequest(`/api/astro/horoscope/daily?sign=${encodeURIComponent(sign)}`),
+  getWeekly:  (sign: string) => apiRequest(`/api/astro/horoscope/weekly?sign=${encodeURIComponent(sign)}`),
+  getMonthly: (sign: string) => apiRequest(`/api/astro/horoscope/monthly?sign=${encodeURIComponent(sign)}`),
 };
 
 export const astroAPI = {
@@ -86,12 +121,11 @@ export const astroAPI = {
   }),
 };
 
-export const aiAPI = {
-  // generateReading removed - not used
-};
-
+/**
+ * Systems & Analysis APIs
+ */
 export const destinyAPI = {
-  calculateDestinyMatrix: (data: { name: string; birthDateISO: string }) => 
+  calculateDestinyMatrix: (data: { name: string; birthDateISO: string }) =>
     apiRequest('/api/destiny/matrix', {
       method: 'POST',
       body: JSON.stringify(data),
@@ -105,4 +139,5 @@ export const hdAPI = {
   }),
 };
 
+export { tokenStorage };
 export default apiRequest;

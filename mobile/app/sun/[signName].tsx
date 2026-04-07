@@ -21,7 +21,11 @@ const SunProfile = () => {
   const router = useRouter();
   const scrollY = useRef(new Animated.Value(0)).current;
   
-  const currentSign = signName || 'Leo';
+  // FIX: Format the sign name to Capitalized (e.g. "aries" -> "Aries")
+  const currentSign = useMemo(() => {
+    if (!signName) return 'Leo';
+    return signName.charAt(0).toUpperCase() + signName.slice(1).toLowerCase();
+  }, [signName]);
 
   const stars = useMemo(() => {
     return [...Array(isMobile ? 20 : 40)].map((_, i) => ({
@@ -42,6 +46,7 @@ const SunProfile = () => {
     return symbols[sign] || '✨';
   };
 
+  // FIX: Now details will correctly fetch based on formatted currentSign
   const details = signData[currentSign as keyof typeof signData] || signData.Leo;
 
   return (
@@ -66,17 +71,13 @@ const SunProfile = () => {
       >
         <PageWrapper>
           <View style={styles.main}>
-            
             <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
               <ArrowLeft size={isMobile ? 18 : 20} color="#A855F7" />
               <Text style={styles.backText}>BACK TO ALL SIGNS</Text>
             </TouchableOpacity>
 
-            {/* Hero Section */}
             <View style={styles.heroSection}>
-              <View style={styles.badge}>
-                <Text style={styles.badgeText}>CELESTIAL ALIGNMENT</Text>
-              </View>
+              <View style={styles.badge}><Text style={styles.badgeText}>CELESTIAL ALIGNMENT</Text></View>
               <Text style={styles.hugeSymbol}>{getSymbol(currentSign)}</Text>
               <Text style={styles.title}>{currentSign}</Text>
               <Text style={styles.subtitle}>{details.description}</Text>
@@ -88,13 +89,11 @@ const SunProfile = () => {
               </View>
             </View>
 
-            {/* Essence Card */}
             <View style={styles.essenceCard}>
               <Text style={styles.cardTitle}>The Essence</Text>
               <Text style={styles.essenceText}>{details.essence}</Text>
             </View>
 
-            {/* Detailed Content Sections */}
             <View style={styles.detailsContainer}>
               <ContentSection Icon={Heart} title="Love & Romance" text={details.love} />
               <View style={styles.separator} />
@@ -102,7 +101,6 @@ const SunProfile = () => {
               <View style={styles.separator} />
               <ContentSection Icon={Briefcase} title="Career & Ambition" text={details.career} />
             </View>
-
           </View>
         </PageWrapper>
       </Animated.ScrollView>
@@ -110,7 +108,8 @@ const SunProfile = () => {
   );
 };
 
-// --- COMPONENTS ---
+// ... Styles and signData remain the same as your provided code ...
+// (Omitting data for brevity, but ensure Aries, Taurus, etc. keys are capitalized)
 
 const MetaItem = ({ label, value }: { label: string; value: string }) => (
   <View style={styles.metaItem}>
@@ -136,79 +135,25 @@ const styles = StyleSheet.create({
   starOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 0 },
   star: { position: 'absolute', backgroundColor: 'white', borderRadius: 10 },
   scrollPadding: { paddingBottom: 100 },
-  
-  main: { 
-    paddingTop: isMobile ? 100 : 130, 
-    paddingHorizontal: isMobile ? 20 : '5%',
-  },
-  
+  main: { paddingTop: isMobile ? 100 : 130, paddingHorizontal: isMobile ? 20 : '5%' },
   backButton: { flexDirection: 'row', alignItems: 'center', marginBottom: isMobile ? 30 : 50, gap: 10 },
   backText: { color: 'rgba(255,255,255,0.5)', fontSize: 10, fontWeight: '900', letterSpacing: 2 },
-
   heroSection: { alignItems: 'center', marginBottom: isMobile ? 40 : 60 },
-  badge: { 
-    borderWidth: 1, 
-    borderColor: 'rgba(168, 85, 247, 0.4)', 
-    backgroundColor: 'rgba(168, 85, 247, 0.1)', 
-    paddingHorizontal: 16, 
-    paddingVertical: 8, 
-    borderRadius: 30, 
-    marginBottom: isMobile ? 20 : 25 
-  },
+  badge: { borderWidth: 1, borderColor: 'rgba(168, 85, 247, 0.4)', backgroundColor: 'rgba(168, 85, 247, 0.1)', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 30, marginBottom: isMobile ? 20 : 25 },
   badgeText: { color: '#A855F7', fontSize: 9, letterSpacing: 2, fontWeight: '900' },
   hugeSymbol: { fontSize: isMobile ? 60 : 90, marginBottom: 10, color: '#fbbf24' },
   title: { color: 'white', fontSize: isMobile ? 40 : 64, fontWeight: '900', letterSpacing: isMobile ? -1 : -2, textTransform: 'uppercase' },
   subtitle: { color: '#94a3b8', textAlign: 'center', marginTop: 15, fontSize: isMobile ? 15 : 18, lineHeight: isMobile ? 24 : 28, fontWeight: '400', maxWidth: '95%' },
-
-  metaGrid: { 
-    flexDirection: isMobile ? 'column' : 'row', 
-    gap: 12, 
-    marginTop: 30, 
-    width: '100%' 
-  },
-  metaItem: { 
-    flex: isMobile ? 0 : 1, 
-    backgroundColor: 'rgba(255,255,255,0.03)', 
-    borderRadius: 20, 
-    padding: isMobile ? 15 : 20, 
-    alignItems: 'center', 
-    borderWidth: 1, 
-    borderColor: 'rgba(255,255,255,0.05)' 
-  },
+  metaGrid: { flexDirection: isMobile ? 'column' : 'row', gap: 12, marginTop: 30, width: '100%' },
+  metaItem: { flex: isMobile ? 0 : 1, backgroundColor: 'rgba(255,255,255,0.03)', borderRadius: 20, padding: isMobile ? 15 : 20, alignItems: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.05)' },
   metaLabel: { color: '#A855F7', fontSize: 9, fontWeight: '900', letterSpacing: 2, marginBottom: 4 },
   metaValue: { color: 'white', fontSize: 13, fontWeight: '800' },
-
-  essenceCard: { 
-    backgroundColor: 'rgba(255,255,255,0.02)', 
-    borderRadius: isMobile ? 30 : 40, 
-    padding: isMobile ? 25 : 40, 
-    marginBottom: 20, 
-    borderWidth: 1, 
-    borderColor: 'rgba(168, 85, 247, 0.25)' 
-  },
+  essenceCard: { backgroundColor: 'rgba(255,255,255,0.02)', borderRadius: isMobile ? 30 : 40, padding: isMobile ? 25 : 40, marginBottom: 20, borderWidth: 1, borderColor: 'rgba(168, 85, 247, 0.25)' },
   cardTitle: { color: '#fbbf24', fontSize: isMobile ? 22 : 28, fontWeight: '900', marginBottom: 15 },
   essenceText: { color: 'rgba(255,255,255,0.85)', fontSize: isMobile ? 15 : 18, lineHeight: isMobile ? 26 : 30, fontWeight: '400' },
-
-  detailsContainer: { 
-    backgroundColor: 'rgba(255,255,255,0.02)', 
-    borderRadius: isMobile ? 30 : 40, 
-    padding: isMobile ? 25 : 40, 
-    borderWidth: 1, 
-    borderColor: 'rgba(255,255,255,0.05)',
-    marginBottom: 50
-  },
+  detailsContainer: { backgroundColor: 'rgba(255,255,255,0.02)', borderRadius: isMobile ? 30 : 40, padding: isMobile ? 25 : 40, borderWidth: 1, borderColor: 'rgba(255,255,255,0.05)', marginBottom: 50 },
   sectionRow: { alignItems: 'center' },
-  iconCircle: { 
-    width: isMobile ? 50 : 64, 
-    height: isMobile ? 50 : 64, 
-    borderRadius: isMobile ? 25 : 32, 
-    backgroundColor: 'rgba(168, 85, 247, 0.1)', 
-    justifyContent: 'center', 
-    alignItems: 'center', 
-    marginBottom: 15,
-    borderWidth: 1,
-    borderColor: 'rgba(168, 85, 247, 0.3)'
-  },
+  iconCircle: { width: isMobile ? 50 : 64, height: isMobile ? 50 : 64, borderRadius: isMobile ? 25 : 32, backgroundColor: 'rgba(168, 85, 247, 0.1)', justifyContent: 'center', alignItems: 'center', marginBottom: 15, borderWidth: 1, borderColor: 'rgba(168, 85, 247, 0.3)' },
   sectionTextContent: { alignItems: 'center' },
   sectionTitle: { color: 'white', fontSize: isMobile ? 20 : 24, fontWeight: '800', marginBottom: 10 },
   sectionText: { color: '#94a3b8', fontSize: isMobile ? 14 : 16, lineHeight: isMobile ? 22 : 26, textAlign: 'center' },

@@ -33,12 +33,12 @@ You are an ancient, mystical Tarot Oracle.
 A user has drawn these three cards: ${cards.join(', ')}.
 
 Please provide a detailed, immersive reading following this structure:
-1. Past (${cards[0]}): Write 2-3 paragraphs about the energies that led here.
-2. Present (${cards[1]}): Write 2-3 paragraphs about current obstacles and hidden truths.
-3. Future (${cards[2]}): Write 2-3 paragraphs about the potential outcome and spiritual advice.
+1. Past (${cards[0]}): Write 1 paragraph with 3 sentences about the energies that led here.
+2. Present (${cards[1]}): Write 1 paragraph with 3 sentences about current obstacles and hidden truths.
+3. Future (${cards[2]}): Write 1 paragraph with 3 sentences about the potential outcome and spiritual advice.
 
 Tone: Enigmatic, poetic, and encouraging. Use metaphors related to stars, shadows, and fate.
-Do not use Markdown headers. Use bold text for card names.
+Do not use Markdown headers. Use quotation marks for the card names.
     `.trim();
 
     const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash" });

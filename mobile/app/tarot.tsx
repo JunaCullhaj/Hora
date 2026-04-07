@@ -70,6 +70,7 @@ const Tarot = () => {
 
     try {
       const response = await astroAPI.post('/api/ai/tarot', { cards: selection });
+      style: "concise and punchy"
       setReading(response.reading || response.interpretation);
     } catch (error) {
       setReading("The cosmic frequency was interrupted. Please shuffle again to reconnect.");
@@ -165,7 +166,7 @@ const Tarot = () => {
 
                 <View style={styles.footerBranding}>
                   <Sparkles size={14} color="#a855f7" />
-                  <Text style={styles.footerBrandingText}>COSMIC SYNCHRONICITY ACTIVE</Text>
+                  <Text style={styles.footerBrandingText}>FOR ENTERTAINMENT PURPOSES ONLY</Text>
                 </View>
               </View>
             ) : null}

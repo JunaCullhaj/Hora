@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef, useMemo } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import {
   View,
   Text,
@@ -9,7 +9,7 @@ import {
   Dimensions,
   Platform,
 } from 'react-native';
-import { Stack } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import { useAuth } from '@/src/contexts/AuthContext';
 import { astroAPI } from '@/src/services/api';
 
@@ -21,7 +21,7 @@ import { PageWrapper } from '@/src/components/PageWrapper';
 import {
   Sun, Moon, Zap, Heart, Swords, Sparkles,
   Shield, Radio, Droplets, Skull,
-  ArrowUpRight, Star, Circle
+  ArrowUpRight, Star, Circle, ChevronRight
 } from 'lucide-react-native';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -29,52 +29,55 @@ const isMobile = SCREEN_WIDTH < 768;
 
 const Natal = () => {
   const { user } = useAuth();
+  const router = useRouter();
   const scrollY = useRef(new Animated.Value(0)).current;
 
   const [planets, setPlanets] = useState<any[]>([]);
   const [houses, setHouses] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedPlacement, setSelectedPlacement] = useState<any>(null);
 
-  // --- Configuration Helpers ---
+  // --- Helpers ---
   const planetIcons: any = {
-    Sun: <Sun size={16} color="#22d3ee" />,
-    Moon: <Moon size={16} color="#22d3ee" />,
-    Mercury: <Zap size={16} color="#22d3ee" />,
-    Venus: <Heart size={16} color="#22d3ee" />,
-    Mars: <Swords size={16} color="#22d3ee" />,
-    Jupiter: <Sparkles size={16} color="#22d3ee" />,
-    Saturn: <Shield size={16} color="#22d3ee" />,
-    Uranus: <Radio size={16} color="#22d3ee" />,
-    Neptune: <Droplets size={16} color="#22d3ee" />,
-    Pluto: <Skull size={16} color="#22d3ee" />,
-    Chiron: <Circle size={16} color="#22d3ee" />,
-    NorthNode: <ArrowUpRight size={16} color="#22d3ee" />,
-    Lilith: <Star size={16} color="#22d3ee" />,
+    Sun: <Sun size={14} color="#22d3ee" />,
+    Moon: <Moon size={14} color="#22d3ee" />,
+    Mercury: <Zap size={14} color="#22d3ee" />,
+    Venus: <Heart size={14} color="#22d3ee" />,
+    Mars: <Swords size={14} color="#22d3ee" />,
+    Jupiter: <Sparkles size={14} color="#22d3ee" />,
+    Saturn: <Shield size={14} color="#22d3ee" />,
+    Uranus: <Radio size={14} color="#22d3ee" />,
+    Neptune: <Droplets size={14} color="#22d3ee" />,
+    Pluto: <Skull size={14} color="#22d3ee" />,
+    Chiron: <Circle size={14} color="#22d3ee" />,
+    NorthNode: <ArrowUpRight size={14} color="#22d3ee" />,
+    Lilith: <Star size={14} color="#22d3ee" />,
   };
 
-  const getElementColor = (el: string) => {
-    const colors: any = { Fire: '#ef4444', Earth: '#10b981', Air: '#f59e0b', Water: '#3b82f6' };
-    return colors[el] || '#94a3b8';
-  };
-
-  const getPlacementExplanation = (name: string, sign: string) => {
-    const descriptions: any = {
-      Sun: 'your core identity', Moon: 'your emotional nature', Mercury: 'your mind and reason',
-      Venus: 'your values and harmony', Mars: 'your drive and willpower', Jupiter: 'your growth and luck',
-      Saturn: 'your discipline', Uranus: 'your innovation', Neptune: 'your intuition',
-      Pluto: 'your transformation', Chiron: 'your healing', NorthNode: 'your soul direction', Lilith: 'your hidden desires'
+  const navigateToDetail = (body: string, sign: string) => {
+    // Map API names to folder names
+    const routeMap: any = {
+      'Sun': 'sun',
+      'Moon': 'moon',
+      'Mercury': 'mercury',
+      'Venus': 'venus',
+      'Mars': 'mars',
+      'Jupiter': 'jupiter',
+      'Saturn': 'saturn',
+      'Uranus': 'uranus',
+      'Neptune': 'neptune',
+      'Pluto': 'pluto',
+      'ASC': 'ascendant', // NDRYSHUAR: Nga 'asc' në 'ascendant' që të përputhet me folderin tënd
+      'MC': 'mc'
     };
-    const signPhrases: any = {
-      Aries: 'with bold leadership', Taurus: 'with grounded stability', Gemini: 'with curious communication',
-      Cancer: 'with intuitive sensitivity', Leo: 'with radiant confidence', Virgo: 'with practical precision',
-      Libra: 'with graceful balance', Scorpio: 'with deep power', Sagittarius: 'with adventurous optimism',
-      Capricorn: 'with disciplined ambition', Aquarius: 'with innovative insight', Pisces: 'with compassionate flow'
-    };
-    return `${name} in ${sign} shows ${descriptions[name] || 'a key area'} expressed ${signPhrases[sign] || 'distinctly'}.`;
+
+    const folder = routeMap[body];
+    if (folder && sign) {
+      // Përdorim toLowerCase() që rruga të jetë psh: /ascendant/scorpio
+      const signParam = sign.toLowerCase();
+      router.push(`/${folder}/${signParam}` as any);
+    }
   };
 
-  // --- Data Fetching ---
   useEffect(() => {
     const fetchNatalChart = async () => {
       if (!user?.birth?.date) { setLoading(false); return; }
@@ -102,7 +105,7 @@ const Natal = () => {
           ...p,
           deg: `${Math.floor((p.full_degree ?? p.degree ?? 0) % 30)}°`,
           el: elementMap[p.sign] || 'Unknown',
-          icon: planetIcons[p.name] || <Sparkles size={16} color="#22d3ee" />
+          icon: planetIcons[p.name] || <Sparkles size={14} color="#22d3ee" />
         })));
 
         const houseDomains = [
@@ -113,14 +116,10 @@ const Natal = () => {
         setHouses((data.houses || Array.from({ length: 12 })).map((h: any, i: number) => {
           const houseNum = i + 1;
           let label = `${houseNum}H`;
-          if (houseNum === 1) label = 'ASC'; // House 1 -> ASC
-          if (houseNum === 10) label = 'MC';  // House 10 -> MC
+          if (houseNum === 1) label = 'ASC';
+          if (houseNum === 10) label = 'MC';
 
-          return {
-            id: label,
-            sign: h?.sign || '...',
-            area: houseDomains[i],
-          };
+          return { id: label, sign: h?.sign || '...', area: houseDomains[i] };
         }));
       } catch (err) {
         console.error("Natal Fetch Error:", err);
@@ -131,14 +130,12 @@ const Natal = () => {
     fetchNatalChart();
   }, [user]);
 
-  if (loading) {
-    return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator color="#22d3ee" size="large" />
-        <Text style={styles.loadingText}>CALIBRATING GEOMETRY...</Text>
-      </View>
-    );
-  }
+  if (loading) return (
+    <View style={styles.loadingContainer}>
+      <ActivityIndicator color="#22d3ee" size="large" />
+      <Text style={styles.loadingText}>CALIBRATING GEOMETRY...</Text>
+    </View>
+  );
 
   return (
     <View style={styles.container}>
@@ -146,28 +143,15 @@ const Natal = () => {
       <Navbar scrollY={scrollY} />
 
       <Animated.ScrollView
-        showsVerticalScrollIndicator={false}
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true })}
         scrollEventThrottle={16}
       >
         <PageWrapper>
           <View style={styles.main}>
-            
-            {/* Header Section */}
             <View style={styles.header}>
               <View style={styles.badge}><Text style={styles.badgeText}>ARCHITECTURAL ANALYSIS</Text></View>
-              <Text style={styles.title}>NATAL <Text style={styles.italic}>DATA</Text></Text>
-              <Text style={styles.subtitle}>A technical distribution of planetary energy across your unique local horizon.</Text>
-            </View>
-
-            {/* Insight Card */}
-            <View style={styles.explanationCard}>
-              <Text style={styles.explanationTitle}>
-                {selectedPlacement ? `${selectedPlacement.name} in ${selectedPlacement.sign}` : 'Tap any placement'}
-              </Text>
-              <Text style={styles.explanationText}>
-                {selectedPlacement ? selectedPlacement.description : 'Select a planet to reveal a technical explanation of how that energy is expressed in your life.'}
-              </Text>
+              <Text style={styles.title}>NATAL <Text style={styles.italic}>CHART</Text></Text>
+              <Text style={styles.subtitle}>A technical distribution of planetary energy. Tap a placement to view detailed synthesis.</Text>
             </View>
 
             <View style={styles.splitRow}>
@@ -179,34 +163,23 @@ const Natal = () => {
                 </View>
 
                 <View style={styles.tableBox}>
-                  <View style={styles.tableHeader}>
-                    <Text style={[styles.colLabel, { flex: isMobile ? 1.5 : 2 }]}>BODY</Text>
-                    <Text style={[styles.colLabel, { flex: 1.5 }]}>SIGN</Text>
-                    <Text style={[styles.colLabel, { flex: 1, textAlign: 'right' }]}>DEG</Text>
-                    {!isMobile && <Text style={[styles.colLabel, { flex: 1, textAlign: 'right' }]}>ELEMENT</Text>}
-                  </View>
-
                   {planets.map((p, idx) => (
                     <TouchableOpacity
                       key={idx}
                       style={styles.tableRow}
-                      onPress={() => setSelectedPlacement({
-                        name: p.name,
-                        sign: p.sign,
-                        description: getPlacementExplanation(p.name, p.sign),
-                      })}
+                      onPress={() => navigateToDetail(p.name, p.sign)}
                     >
-                      <View style={[styles.cell, { flex: isMobile ? 1.5 : 2, flexDirection: 'row', alignItems: 'center', gap: 10 }]}>
+                      <View style={styles.rowLead}>
                         <View style={styles.miniIcon}>{p.icon}</View>
-                        <Text style={styles.mainText}>{p.name.toUpperCase()}</Text>
-                      </View>
-                      <Text style={[styles.subText, { flex: 1.5 }]}>{p.sign}</Text>
-                      <Text style={[styles.monoText, { flex: 1, textAlign: 'right' }]}>{p.deg}</Text>
-                      {!isMobile && (
-                        <View style={{ flex: 1, alignItems: 'flex-end' }}>
-                          <Text style={[styles.elText, { color: getElementColor(p.el) }]}>{p.el.toUpperCase()}</Text>
+                        <View>
+                          <Text style={styles.mainText}>{p.name.toUpperCase()}</Text>
+                          <Text style={styles.signSub}>{p.sign}</Text>
                         </View>
-                      )}
+                      </View>
+                      <View style={styles.rowEnd}>
+                        <Text style={styles.monoText}>{p.deg}</Text>
+                        <ChevronRight size={14} color="rgba(255,255,255,0.2)" />
+                      </View>
                     </TouchableOpacity>
                   ))}
                 </View>
@@ -220,23 +193,29 @@ const Natal = () => {
                 </View>
 
                 <View style={styles.tableBox}>
-                  <View style={styles.tableHeader}>
-                    <Text style={[styles.colLabel, { flex: 0.8 }]}>ID</Text>
-                    <Text style={[styles.colLabel, { flex: 1.5 }]}>SIGN</Text>
-                    <Text style={[styles.colLabel, { flex: 2, textAlign: 'right' }]}>DOMAIN</Text>
-                  </View>
-
-                  {houses.map((h, idx) => (
-                    <View key={idx} style={styles.tableRow}>
-                      <Text style={[styles.monoText, { flex: 0.8, color: '#22d3ee' }]}>{h.id}</Text>
-                      <Text style={[styles.mainText, { flex: 1.5 }]}>{h.sign.toUpperCase()}</Text>
-                      <Text style={[styles.subText, { flex: 2, textAlign: 'right', fontSize: 10 }]}>{h.area.toUpperCase()}</Text>
-                    </View>
-                  ))}
+                  {houses.map((h, idx) => {
+                    const isPressable = h.id === 'ASC' || h.id === 'MC';
+                    return (
+                      <TouchableOpacity 
+                        key={idx} 
+                        style={styles.tableRow}
+                        disabled={!isPressable}
+                        onPress={() => navigateToDetail(h.id, h.sign)}
+                      >
+                        <View style={styles.rowLead}>
+                          <Text style={[styles.monoText, { color: '#22d3ee', width: 35 }]}>{h.id}</Text>
+                          <View>
+                            <Text style={styles.mainText}>{h.sign.toUpperCase()}</Text>
+                            <Text style={styles.signSub}>{h.area.toUpperCase()}</Text>
+                          </View>
+                        </View>
+                        {isPressable && <ChevronRight size={14} color="rgba(255,255,255,0.2)" />}
+                      </TouchableOpacity>
+                    );
+                  })}
                 </View>
               </View>
             </View>
-
           </View>
         </PageWrapper>
       </Animated.ScrollView>
@@ -254,26 +233,21 @@ const styles = StyleSheet.create({
   badgeText: { color: '#22d3ee', fontSize: 10, letterSpacing: 3, fontWeight: '900' },
   title: { fontSize: isMobile ? 42 : 80, color: '#fff', fontWeight: '900', letterSpacing: isMobile ? -1 : -4, textAlign: 'center' },
   italic: { fontStyle: 'italic', color: '#22d3ee', fontWeight: '200' },
-  subtitle: { color: '#94a3b8', textAlign: 'center', fontSize: isMobile ? 14 : 18, lineHeight: 24, marginTop: 15, maxWidth: 600 },
-  explanationCard: { backgroundColor: 'rgba(255,255,255,0.03)', borderRadius: 24, borderWidth: 1, borderColor: 'rgba(255,255,255,0.06)', padding: 24, marginBottom: 40 },
-  explanationTitle: { color: '#fff', fontSize: 18, fontWeight: '900', marginBottom: 8 },
-  explanationText: { color: '#94a3b8', fontSize: 15, lineHeight: 22 },
+  subtitle: { color: '#94a3b8', textAlign: 'center', fontSize: isMobile ? 14 : 16, marginTop: 15, maxWidth: 500 },
   splitRow: { flexDirection: isMobile ? 'column' : 'row', gap: 40 },
-  leftColumn: { flex: isMobile ? 0 : 2 },
+  leftColumn: { flex: isMobile ? 0 : 1.4 },
   rightColumn: { flex: isMobile ? 0 : 1 },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 15, marginBottom: 20 },
   sectionTitle: { color: '#fff', fontSize: 10, fontWeight: '900', letterSpacing: 2 },
   line: { flex: 1, height: 1, backgroundColor: 'rgba(255,255,255,0.1)' },
-  tableBox: { backgroundColor: 'rgba(255,255,255,0.01)', borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,0.05)', overflow: 'hidden' },
-  tableHeader: { flexDirection: 'row', padding: 15, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.1)', backgroundColor: 'rgba(255,255,255,0.02)' },
-  colLabel: { color: '#64748b', fontSize: 9, fontWeight: '900', letterSpacing: 1 },
-  tableRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 15, paddingVertical: 18, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.03)' },
-  cell: { justifyContent: 'center' },
-  miniIcon: { width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(34, 211, 238, 0.05)', borderWidth: 1, borderColor: 'rgba(34, 211, 238, 0.15)', alignItems: 'center', justifyContent: 'center' },
-  mainText: { color: '#fff', fontSize: 12, fontWeight: '800' },
-  subText: { color: '#94a3b8', fontSize: 12 },
+  tableBox: { backgroundColor: 'rgba(255,255,255,0.01)', borderRadius: 24, borderWidth: 1, borderColor: 'rgba(255,255,255,0.05)', overflow: 'hidden' },
+  tableRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.03)' },
+  rowLead: { flexDirection: 'row', alignItems: 'center', gap: 15 },
+  rowEnd: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  miniIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(34, 211, 238, 0.05)', borderWidth: 1, borderColor: 'rgba(34, 211, 238, 0.15)', alignItems: 'center', justifyContent: 'center' },
+  mainText: { color: '#fff', fontSize: 13, fontWeight: '800' },
+  signSub: { color: '#64748b', fontSize: 10, fontWeight: '600', marginTop: 1 },
   monoText: { color: '#f59e0b', fontSize: 13, fontWeight: '700', fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
-  elText: { fontSize: 9, fontWeight: '900' },
 });
 
 export default Natal;

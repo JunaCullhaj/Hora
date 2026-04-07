@@ -13,20 +13,45 @@ import {
   Platform,
   StatusBar,
 } from 'react-native';
-import { Stack } from 'expo-router';
-import { User, Edit3, Check, LogOut, Trash2, MapPin, Calendar, Clock } from 'lucide-react-native';
+import { Stack, router } from 'expo-router';
+import { User, Edit3, Check, LogOut, Trash2, MapPin, Calendar, Clock, X } from 'lucide-react-native';
 import { useAuth } from '../src/contexts/AuthContext';
 import { authAPI, astroAPI } from '../src/services/api';
-
-// Components
-import Navbar from '@/src/components/Navbar';
+import Navbar from '../src/components/Navbar';
 import { PageWrapper } from '@/src/components/PageWrapper';
 
 const { width } = Dimensions.get('window');
 const isMobile = width < 768;
 
+/**
+ * Cross-platform helpers — Alert.alert is a no-op on Expo Web
+ */
+const showAlert = (title: string, message: string) => {
+  if (Platform.OS === 'web') {
+    window.alert(`${title}\n\n${message}`);
+  } else {
+    Alert.alert(title, message);
+  }
+};
+
+const showConfirm = (title: string, message: string, onConfirm: () => void) => {
+  if (Platform.OS === 'web') {
+    if (window.confirm(`${title}\n\n${message}`)) onConfirm();
+  } else {
+    Alert.alert(
+      title,
+      message,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Delete Permanently', style: 'destructive', onPress: onConfirm },
+      ],
+      { cancelable: true },
+    );
+  }
+};
+
 const Profile = () => {
-  const { user, logout, loading: authLoading } = useAuth();
+  const { user, logout: authLogout } = useAuth();
   const [isEditing, setIsEditing] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -48,14 +73,13 @@ const Profile = () => {
     longitude: 0
   });
 
-  // --- Data Loading Logic ---
   useEffect(() => {
     if (user) {
       setFormData({
         fullName: user.name || '',
         email: user.email || '',
         birthday: user.birth?.date ? `${user.birth.year}-${String(user.birth.month).padStart(2, '0')}-${String(user.birth.date).padStart(2, '0')}` : '',
-        birthTime: user.birth?.hour ? `${String(user.birth.hour).padStart(2, '0')}:${String(user.birth.minute || 0).padStart(2, '0')}` : '',
+        birthTime: user.birth?.hour !== undefined ? `${String(user.birth.hour).padStart(2, '0')}:${String(user.birth.minute || 0).padStart(2, '0')}` : '',
         birthPlace: user.birth?.place || '',
         latitude: user.birth?.latitude || 0,
         longitude: user.birth?.longitude || 0,
@@ -76,28 +100,47 @@ const Profile = () => {
         minute: user!.birth!.minute || 0,
         latitude: user!.birth!.latitude || 0,
         longitude: user!.birth!.longitude || 0,
-        timezone: user!.birth!.timezone || 0
+        timezone: user!.birth?.timezone || Math.round((user!.birth?.longitude || 0) / 15)
       });
 
       if (response.data) {
-        const astroData = response.data;
-        setSunSign(astroData.sunSign || 'Unknown');
-        setMoonSign(astroData.moonSign || 'Unknown');
-        setAscendant(astroData.ascendant || 'Unknown');
+        setSunSign(response.data.sunSign || 'Unknown');
+        setMoonSign(response.data.moonSign || 'Unknown');
+        setAscendant(response.data.ascendant || 'Unknown');
       }
     } catch (err) {
-      setSunSign('N/A');
+      console.error("Astro Fetch Error:", err);
     } finally {
       setLoading(false);
     }
   };
 
-  const handleSave = async () => {
-    if (!formData.birthday || !formData.birthTime) {
-      setError('Birth info is mandatory for cosmic calculations');
-      return;
-    }
+  const handleLogout = async () => {
+    await authLogout();
+    router.replace('/login');
+  };
 
+  const handleDeleteAccount = () => {
+    showConfirm(
+      'Permanent Action',
+      'Are you sure you want to delete your cosmic identity? This cannot be undone.',
+      async () => {
+        setLoading(true);
+        try {
+          await authAPI.deleteProfile();
+          await authLogout();
+          router.replace('/login');
+        } catch (err: any) {
+          console.error("Deletion API Error:", err);
+          showAlert('Error', err.message || 'Failed to delete account.');
+        } finally {
+          setLoading(false);
+        }
+      },
+    );
+  };
+
+  const handleSave = async () => {
     setLoading(true);
     try {
       const [year, month, dateVal] = formData.birthday.split('-').map(Number);
@@ -105,7 +148,6 @@ const Profile = () => {
 
       const updateData = {
         name: formData.fullName,
-        email: formData.email,
         birth: {
           date: dateVal, month, year, hour, minute,
           place: formData.birthPlace,
@@ -115,42 +157,15 @@ const Profile = () => {
         }
       };
 
-      // Update profile in database
       await authAPI.updateProfile(updateData);
-
-      // Recalculate astrology data with new birth info
-      const response = await astroAPI.getNatal({
-        date: dateVal,
-        month: month,
-        year: year,
-        hour: hour,
-        minute: minute,
-        latitude: formData.latitude,
-        longitude: formData.longitude,
-        timezone: Math.round(formData.longitude / 15)
-      });
-
-      // Update astrology signs if calculation succeeded
-      if (response.data) {
-        setSunSign(response.data.sunSign || 'Unknown');
-        setMoonSign(response.data.moonSign || 'Unknown');
-        setAscendant(response.data.ascendant || 'Unknown');
-      }
-
+      await fetchAstroData();
       setIsEditing(false);
-      Alert.alert('Cosmic Update', 'Your records have been updated in the stars.');
+      showAlert('Cosmos Updated', 'Your profile is now aligned with the current stars.');
     } catch (err: any) {
       setError(err.message || 'Update failed');
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleDeleteAccount = () => {
-    Alert.alert('Delete Account', 'This action is permanent. Proceed?', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => logout() },
-    ]);
   };
 
   return (
@@ -160,23 +175,20 @@ const Profile = () => {
       <Navbar scrollY={scrollY} />
 
       <PageWrapper>
-        <Animated.ScrollView 
+        <Animated.ScrollView
           contentContainerStyle={styles.scrollContent}
-          onScroll={Animated.event(
-            [{ nativeEvent: { contentOffset: { y: scrollY } } }],
-            { useNativeDriver: true }
-          )}
+          onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true })}
           scrollEventThrottle={16}
+          keyboardShouldPersistTaps="handled"
         >
-          <KeyboardAvoidingView 
-            behavior={Platform.OS === 'ios' ? 'padding' : 'height'} 
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
             style={{ flex: 1 }}
           >
             <View style={styles.card}>
               <Text style={styles.title}>Cosmic Identity</Text>
-              <Text style={styles.subtitle}>Welcome, {formData.fullName || 'Seeker'}</Text>
+              <Text style={styles.subtitle}>Welcome back, {formData.fullName || 'Seeker'}</Text>
 
-              {/* Astro Signs Display - Stacks on Mobile */}
               {!isEditing && (
                 <View style={styles.astroContainer}>
                   <SignBox label="Sun" sign={sunSign} />
@@ -185,79 +197,89 @@ const Profile = () => {
                 </View>
               )}
 
-              {/* Form Fields */}
               <View style={styles.form}>
-                <InputField 
-                  label="Full Name" 
-                  value={formData.fullName} 
-                  editable={isEditing} 
-                  onChange={(v: string) => setFormData({...formData, fullName: v})} 
-                  icon={<User size={16} color="#a855f7" />} 
+                <InputField
+                  label="Display Name"
+                  value={formData.fullName}
+                  editable={isEditing}
+                  onChange={(v: string) => setFormData({ ...formData, fullName: v })}
+                  icon={<User size={16} color="#a855f7" />}
                 />
-                
-                <InputField 
-                  label="Email Address" 
-                  value={formData.email} 
-                  editable={false} 
-                  icon={<User size={16} color="rgba(255,255,255,0.3)" />} 
+
+                <InputField
+                  label="Email Address"
+                  value={formData.email}
+                  editable={false}
+                  icon={<User size={16} color="rgba(255,255,255,0.2)" />}
                 />
 
                 <View style={styles.inputRow}>
-                  <InputField 
-                    label="Birth Date" 
-                    value={formData.birthday} 
-                    editable={isEditing} 
+                  <InputField
+                    label="Birth Date"
+                    value={formData.birthday}
+                    editable={isEditing}
                     placeholder="YYYY-MM-DD"
-                    onChange={(v: string) => setFormData({...formData, birthday: v})} 
-                    icon={<Calendar size={16} color="#a855f7" />} 
-                    style={{ flex: isMobile ? 0 : 1 }} 
+                    onChange={(v: string) => setFormData({ ...formData, birthday: v })}
+                    icon={<Calendar size={16} color="#a855f7" />}
+                    style={{ flex: isMobile ? 0 : 1 }}
                   />
-                  
-                  <InputField 
-                    label="Birth Time" 
-                    value={formData.birthTime} 
-                    editable={isEditing} 
+                  <InputField
+                    label="Birth Time"
+                    value={formData.birthTime}
+                    editable={isEditing}
                     placeholder="HH:MM"
-                    onChange={(v: string) => setFormData({...formData, birthTime: v})} 
-                    icon={<Clock size={16} color="#a855f7" />} 
-                    style={{ flex: isMobile ? 0 : 1 }} 
+                    onChange={(v: string) => setFormData({ ...formData, birthTime: v })}
+                    icon={<Clock size={16} color="#a855f7" />}
+                    style={{ flex: isMobile ? 0 : 1 }}
                   />
                 </View>
 
-                <InputField 
-                  label="Birth Place" 
-                  value={formData.birthPlace} 
+                <InputField
+                  label="Birth Place"
+                  value={formData.birthPlace}
                   editable={isEditing}
-                  onChange={(v: string) => setFormData({...formData, birthPlace: v})} 
-                  icon={<MapPin size={16} color="#a855f7" />} 
+                  onChange={(v: string) => setFormData({ ...formData, birthPlace: v })}
+                  icon={<MapPin size={16} color="#a855f7" />}
                 />
               </View>
 
-              {/* Action Buttons */}
               <View style={styles.actions}>
                 {!isEditing ? (
                   <>
-                    <TouchableOpacity style={styles.editBtn} onPress={() => setIsEditing(true)}>
+                    <TouchableOpacity style={styles.editBtn} onPress={() => setIsEditing(true)} activeOpacity={0.7}>
                       <Edit3 size={18} color="white" />
-                      <Text style={styles.btnText}>Edit Profile</Text>
+                      <Text style={styles.btnText}>Edit Cosmic Data</Text>
                     </TouchableOpacity>
-                    
+
                     <View style={styles.actionRow}>
-                      <TouchableOpacity style={styles.outlineBtn} onPress={logout}>
+                      <TouchableOpacity style={styles.outlineBtn} onPress={handleLogout} activeOpacity={0.7}>
                         <LogOut size={18} color="#ef4444" />
                         <Text style={[styles.btnText, { color: '#ef4444' }]}>Logout</Text>
                       </TouchableOpacity>
-                      <TouchableOpacity style={[styles.outlineBtn, { flex: 0, width: 60 }]} onPress={handleDeleteAccount}>
-                        <Trash2 size={18} color="#ef4444" />
+
+                      {/* ✅ FIX: Removed disabled={loading} — it was blocking the tap before Alert could fire */}
+                      <TouchableOpacity
+                        style={[styles.outlineBtn, { borderColor: 'rgba(239, 68, 68, 0.4)' }]}
+                        onPress={handleDeleteAccount}
+                        activeOpacity={0.7}
+                      >
+                        {loading
+                          ? <ActivityIndicator color="#ef4444" size="small" />
+                          : <><Trash2 size={18} color="#ef4444" /><Text style={[styles.btnText, { color: '#ef4444' }]}>Delete</Text></>
+                        }
                       </TouchableOpacity>
                     </View>
                   </>
                 ) : (
                   <View style={styles.actionRow}>
                     <TouchableOpacity style={styles.saveBtn} onPress={handleSave}>
-                      {loading ? <ActivityIndicator color="white" /> : <><Check size={18} color="white" /><Text style={styles.btnText}>Save</Text></>}
+                      {loading
+                        ? <ActivityIndicator color="white" />
+                        : <><Check size={18} color="white" /><Text style={styles.btnText}>Save Changes</Text></>
+                      }
                     </TouchableOpacity>
                     <TouchableOpacity style={styles.cancelBtn} onPress={() => setIsEditing(false)}>
+                      <X size={18} color="rgba(255,255,255,0.6)" />
                       <Text style={[styles.btnText, { color: 'rgba(255,255,255,0.6)' }]}>Cancel</Text>
                     </TouchableOpacity>
                   </View>
@@ -271,7 +293,6 @@ const Profile = () => {
   );
 };
 
-// --- Helpers ---
 const SignBox = ({ label, sign }: any) => (
   <View style={styles.signBox}>
     <Text style={styles.signLabel}>{label}</Text>
@@ -284,10 +305,10 @@ const InputField = ({ label, value, editable, onChange, icon, style, placeholder
     <Text style={styles.inputLabel}>{label}</Text>
     <View style={[styles.inputContainer, !editable && styles.disabledInput]}>
       {icon}
-      <TextInput 
-        style={styles.input} 
-        value={value} 
-        onChangeText={onChange} 
+      <TextInput
+        style={styles.input}
+        value={value}
+        onChangeText={onChange}
         editable={editable}
         placeholder={placeholder}
         placeholderTextColor="rgba(255,255,255,0.2)"
@@ -298,118 +319,97 @@ const InputField = ({ label, value, editable, onChange, icon, style, placeholder
 );
 
 const styles = StyleSheet.create({
-  mainContainer: { 
-    flex: 1, 
-    backgroundColor: '#050505'
+  mainContainer: { flex: 1, backgroundColor: '#050505' },
+  scrollContent: {
+    paddingHorizontal: isMobile ? '6%' : '20%',
+    paddingTop: isMobile ? 100 : 140,
+    paddingBottom: 100
   },
-  scrollContent: { 
-    backgroundColor: '#050505',
-    paddingHorizontal: isMobile ? '8%' : '25%', 
-    paddingTop: Platform.OS === 'ios' ? (isMobile ? 100 : 140) : 100, 
-    paddingBottom: 100 
-  },
-  
-  card: { 
-    backgroundColor: 'rgba(255,255,255,0.02)', 
-    borderRadius: isMobile ? 24 : 32, 
-    padding: isMobile ? 20 : 32, 
-    borderColor: 'rgba(255,255,255,0.08)', 
+  card: {
+    backgroundColor: 'rgba(255,255,255,0.02)',
+    borderRadius: 32,
+    padding: isMobile ? 24 : 40,
+    borderColor: 'rgba(255,255,255,0.06)',
     borderWidth: 1,
-    alignItems: 'center' // Vertically align items
+    alignItems: 'center'
   },
-  title: { 
-    fontSize: isMobile ? 26 : 32, 
-    fontWeight: 'bold', 
-    color: 'white', 
-    textAlign: 'center', 
-    letterSpacing: -0.5 
-  },
-  subtitle: { 
-    color: 'rgba(255,255,255,0.4)', 
-    textAlign: 'center', 
-    marginTop: 8, 
-    marginBottom: 32, 
-    fontSize: isMobile ? 14 : 16 
-  },
-
-  astroContainer: { 
-    flexDirection: isMobile ? 'column' : 'row', 
+  title: { fontSize: isMobile ? 28 : 36, fontWeight: '900', color: 'white', letterSpacing: -1 },
+  subtitle: { color: 'rgba(255,255,255,0.4)', marginTop: 8, marginBottom: 32, fontSize: 16 },
+  astroContainer: {
+    flexDirection: isMobile ? 'column' : 'row',
     width: '100%',
     gap: isMobile ? 20 : 0,
-    justifyContent: 'space-between', 
-    backgroundColor: 'rgba(168, 85, 247, 0.08)', 
-    borderRadius: 24, 
-    padding: 20, 
+    backgroundColor: 'rgba(168, 85, 247, 0.05)',
+    borderRadius: 24,
+    padding: 24,
     marginBottom: 32,
     borderWidth: 1,
-    borderColor: 'rgba(168, 85, 247, 0.15)'
+    borderColor: 'rgba(168, 85, 247, 0.1)'
   },
-  signBox: { alignItems: 'center', flex: isMobile ? 0 : 1 },
-  signLabel: { fontSize: 10, color: '#a855f7', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: 1.5 },
-  signValue: { color: 'white', fontSize: isMobile ? 16 : 18, fontWeight: '700', marginTop: 6 },
-
-  form: { gap: 20, width: '100%' },
+  signBox: { alignItems: 'center', flex: 1 },
+  signLabel: { fontSize: 10, color: '#a855f7', fontWeight: '900', textTransform: 'uppercase', letterSpacing: 2 },
+  signValue: { color: 'white', fontSize: 20, fontWeight: '800', marginTop: 4 },
+  form: { gap: 24, width: '100%' },
   inputGroup: { gap: 8 },
-  inputLabel: { fontSize: 9, color: 'rgba(255,255,255,0.3)', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: 2 },
-  inputContainer: { 
-    flexDirection: 'row', 
-    alignItems: 'center', 
-    backgroundColor: 'rgba(255,255,255,0.03)', 
-    borderRadius: 16, 
-    paddingHorizontal: 16, 
-    height: isMobile ? 50 : 56,
+  inputLabel: { fontSize: 10, color: 'rgba(255,255,255,0.3)', fontWeight: '800', textTransform: 'uppercase', letterSpacing: 1.5 },
+  inputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.03)',
+    borderRadius: 18,
+    paddingHorizontal: 16,
+    height: 56,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.05)'
   },
-  input: { flex: 1, marginLeft: 12, fontSize: 14, color: 'white' },
-  disabledInput: { opacity: 0.4 },
-  inputRow: { 
-    flexDirection: isMobile ? 'column' : 'row', 
-    gap: isMobile ? 20 : 12 
-  },
-
+  input: { flex: 1, marginLeft: 12, fontSize: 15, color: 'white' },
+  disabledInput: { opacity: 0.5 },
+  inputRow: { flexDirection: isMobile ? 'column' : 'row', gap: 16 },
   actions: { marginTop: 40, gap: 12, width: '100%' },
-  editBtn: { 
-    backgroundColor: '#9333ea', 
-    height: 56, 
-    borderRadius: 20, 
-    flexDirection: 'row', 
-    alignItems: 'center', 
-    justifyContent: 'center', 
+  actionRow: { flexDirection: 'row', gap: 12, width: '100%' },
+  editBtn: {
+    backgroundColor: '#9333ea',
+    height: 60,
+    borderRadius: 22,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
     gap: 10,
+    width: '100%'
   },
-  saveBtn: { 
-    flex: 2, 
-    backgroundColor: '#16a34a', 
-    height: 56, 
-    borderRadius: 20, 
-    flexDirection: 'row', 
-    alignItems: 'center', 
-    justifyContent: 'center', 
-    gap: 10 
+  saveBtn: {
+    flex: 2,
+    backgroundColor: '#16a34a',
+    height: 60,
+    borderRadius: 22,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10
   },
-  cancelBtn: { 
-    flex: 1, 
-    backgroundColor: 'rgba(255,255,255,0.05)', 
-    height: 56, 
-    borderRadius: 20, 
-    alignItems: 'center', 
-    justifyContent: 'center' 
+  cancelBtn: {
+    flex: 1,
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    height: 60,
+    borderRadius: 22,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8
   },
-  outlineBtn: { 
-    flex: 1, 
-    backgroundColor: 'rgba(239, 68, 68, 0.05)', 
-    borderColor: 'rgba(239, 68, 68, 0.2)', 
-    borderWidth: 1, 
-    height: 56, 
-    borderRadius: 20, 
-    flexDirection: 'row', 
-    alignItems: 'center', 
-    justifyContent: 'center', 
-    gap: 10 
+  outlineBtn: {
+    flex: 1,
+    backgroundColor: 'rgba(239, 68, 68, 0.05)',
+    borderColor: 'rgba(239, 68, 68, 0.2)',
+    borderWidth: 1,
+    height: 60,
+    borderRadius: 22,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10
   },
-  actionRow: { flexDirection: 'row', gap: 12 },
-  btnText: { color: 'white', fontWeight: '700', fontSize: 15 }
+  btnText: { color: 'white', fontWeight: '800', fontSize: 15 }
 });
 
 export default Profile;

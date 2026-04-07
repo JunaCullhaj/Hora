@@ -56,11 +56,20 @@ const Home = () => {
           latitude: user.birth.latitude || 0, longitude: user.birth.longitude || 0,
           timezone: user.birth.timezone || 0
         });
+        
         if (response.data) {
           const astroData = response.data;
-          setSunSign(astroData.sunSign || 'Sun Sign');
-          setMoonSign(astroData.moonSign || 'Moon Sign');
-          setAscendant(astroData.ascendant || 'Ascendant');
+          
+          // 1. Gjejmë Diellin dhe Hënën te planetët
+          const sun = astroData.planets?.find((p: any) => p.name === 'Sun')?.sign;
+          const moon = astroData.planets?.find((p: any) => p.name === 'Moon')?.sign;
+          
+          // 2. Gjejmë Ashendentin (zakonisht është Shtëpia e Parë ose fushë direkte 'ascendant')
+          const asc = astroData.ascendant || astroData.houses?.find((h: any) => h.house === 1 || h.house === "1")?.sign;
+
+          if (sun) setSunSign(sun);
+          if (moon) setMoonSign(moon);
+          if (asc) setAscendant(asc);
         }
       } catch (err) { 
         console.error("Astro Fetch Error:", err); 
@@ -71,6 +80,23 @@ const Home = () => {
     fetchAstroData();
   }, [user]);
 
+  const handleSignNavigation = (type: string, sign: string) => {
+    // Nëse nuk është ngarkuar akoma shenja, mos bëj asgjë
+    if (sign === 'Sun Sign' || sign === 'Moon Sign' || sign === 'Ascendant' || sign === '...') return;
+    
+    const routeMap: Record<string, string> = {
+      'Sun': 'sun',
+      'Moon': 'moon',
+      'Ascendant': 'ascendant'
+    };
+
+    const folder = routeMap[type];
+    const signParam = sign.toLowerCase();
+    
+    // Navigimi final
+    router.push(`/${folder}/${signParam}` as any);
+  };
+
   return (
     <View style={styles.container}>
       <Stack.Screen options={{ headerShown: false }} />
@@ -78,23 +104,21 @@ const Home = () => {
 
       <PageWrapper>
         <View style={styles.main}>
-          {/* 1. Header */}
           <Text style={styles.title}>Welcome To Hora!</Text>
           <Text style={styles.subtitle}>
             {user?.name || user?.displayName || 'Explorer'}
           </Text>
 
-          {/* 2. Signs Container */}
           <View style={styles.signsContainer}>
             {[
-              { label: 'Sun', value: sunSign, route: '/sun/[signName]' },
-              { label: 'Moon', value: moonSign, route: '/moon/[signName]' },
-              { label: 'Ascendant', value: ascendant, route: '/ascendant/[signName]' },
+              { label: 'Sun', value: sunSign },
+              { label: 'Moon', value: moonSign },
+              { label: 'Ascendant', value: ascendant },
             ].map((sign) => (
               <Pressable 
                 key={sign.label} 
                 style={({ pressed }) => [styles.signBox, { opacity: pressed ? 0.7 : 1 }]} 
-                onPress={() => router.push(sign.route as any)}
+                onPress={() => handleSignNavigation(sign.label, sign.value)}
               >
                 <Text style={styles.signLabel}>{sign.label}</Text>
                 <Text style={styles.signValue} numberOfLines={1}>
@@ -104,7 +128,6 @@ const Home = () => {
             ))}
           </View>
 
-          {/* 3. Today's Cosmic Energy */}
           {sunSign !== 'Sun Sign' && horoscopeData[sunSign.toLowerCase()] && (
             <View style={styles.horoscopeContainer}>
               <View style={styles.horoscopeHeader}>
@@ -115,7 +138,6 @@ const Home = () => {
             </View>
           )}
 
-          {/* 4. About Section */}
           <View style={styles.aboutSection}>
             <Image 
               source={require('@/assets/horoscope.jpg')} 
@@ -130,7 +152,6 @@ const Home = () => {
             </View>
           </View>
 
-          {/* 5. Features */}
           <TouchableOpacity activeOpacity={0.8} onPress={() => router.push('/natal' as any)}>
             <ImageBackground 
               source={require('@/assets/natal.png')} 
@@ -151,7 +172,6 @@ const Home = () => {
             </ImageBackground>
           </TouchableOpacity>
 
-          {/* 6. Trio Buttons */}
           <View style={styles.trioContainer}>
             {[
               { n: 'heart', l: 'Soulmate Compatibility', r: '/soulmate' }, 
@@ -165,7 +185,6 @@ const Home = () => {
             ))}
           </View>
 
-          {/* 7. Advanced Analysis */}
           <TouchableOpacity style={styles.destinyBtn} onPress={() => router.push('/humandesign' as any)}>
             <View style={styles.destinyTextContainer}>
               <Text style={styles.destinyTitle}>Human Design</Text>
@@ -192,118 +211,29 @@ const Home = () => {
 };
 
 const styles = StyleSheet.create({
-  container: { 
-    flex: 1, 
-    backgroundColor: '#050505' 
-  },
-  main: { 
-    paddingTop: isMobile ? 80 : 120, 
-    paddingBottom: 0,
-    width: '100%',
-  },
-  title: { 
-    fontSize: isMobile ? 32 : 60, 
-    fontWeight: '900', 
-    textAlign: 'center', 
-    color: '#fff', 
-    textTransform: 'uppercase', 
-    marginTop: isMobile ? 70 : 40 
-  },
-  subtitle: { 
-    fontSize: isMobile ? 18 : 25, 
-    fontWeight: '700', 
-    textAlign: 'center', 
-    color: '#a855f7', 
-    textTransform: 'uppercase', 
-    marginBottom: isMobile ? 100 : 50 
-  },
-  signsContainer: { 
-    flexDirection: isMobile ? 'column' : 'row', 
-    gap: isMobile ? 15 : 25, 
-    marginBottom: isMobile ? 70 : 80, 
-    width: '100%', 
-  },
-  signBox: { 
-    flex: 1, 
-    backgroundColor: 'rgba(255,255,255,0.03)', 
-    borderRadius: 25, 
-    padding: isMobile ? 20 : 30, 
-    alignItems: 'center', 
-    borderWidth: 1, 
-    borderColor: 'rgba(255,255,255,0.05)' 
-  },
+  container: { flex: 1, backgroundColor: '#050505' },
+  main: { paddingTop: isMobile ? 80 : 120, paddingBottom: 0, width: '100%' },
+  title: { fontSize: isMobile ? 32 : 60, fontWeight: '900', textAlign: 'center', color: '#fff', textTransform: 'uppercase', marginTop: isMobile ? 70 : 40 },
+  subtitle: { fontSize: isMobile ? 18 : 25, fontWeight: '700', textAlign: 'center', color: '#a855f7', textTransform: 'uppercase', marginBottom: isMobile ? 100 : 50 },
+  signsContainer: { flexDirection: isMobile ? 'column' : 'row', gap: isMobile ? 15 : 25, marginBottom: isMobile ? 70 : 80, width: '100%' },
+  signBox: { flex: 1, backgroundColor: 'rgba(255,255,255,0.03)', borderRadius: 25, padding: isMobile ? 20 : 30, alignItems: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.05)' },
   signLabel: { fontSize: 14, color: '#a855f7', fontWeight: '900', textTransform: 'uppercase' },
   signValue: { fontSize: 18, fontWeight: '700', color: '#fff', marginTop: 4 },
-  horoscopeContainer: { 
-    backgroundColor: 'rgba(168,85,247,0.05)', 
-    borderRadius: 15, 
-    padding: 20, 
-    marginBottom: 40, 
-    borderWidth: 1, 
-    borderColor: 'rgba(168,85,247,0.2)' 
-  },
+  horoscopeContainer: { backgroundColor: 'rgba(168,85,247,0.05)', borderRadius: 15, padding: 20, marginBottom: 40, borderWidth: 1, borderColor: 'rgba(168,85,247,0.2)' },
   horoscopeHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 },
   horoscopeTitle: { fontSize: 13, fontWeight: 'bold', color: '#fff', textTransform: 'uppercase' },
   cardText: { color: 'rgba(255,255,255,0.6)', fontSize: 14, lineHeight: 22 },
-  aboutSection: { 
-    flexDirection: isMobile ? 'column' : 'row', 
-    gap: 25, 
-    marginBottom: 60, 
-    alignItems: 'center', 
-  },
-  aboutImage: { 
-    width: isMobile ? '100%' : 400, 
-    height: 240, 
-    borderRadius: 20, 
-  },
+  aboutSection: { flexDirection: isMobile ? 'column' : 'row', gap: 25, marginBottom: 60, alignItems: 'center' },
+  aboutImage: { width: isMobile ? '100%' : 400, height: 240, borderRadius: 20 },
   aboutText: { flex: 1, alignItems: isMobile ? 'center' : 'flex-start' },
   aboutTitle: { fontSize: 28, fontWeight: 'bold', color: '#a855f7', marginBottom: 10 },
-  aboutDesc: { 
-    color: 'rgba(255,255,255,0.5)', 
-    fontSize: 16, 
-    lineHeight: 24, 
-    textAlign: isMobile ? 'center' : 'left' 
-  },
-  featureHorizontal: { 
-    height: isMobile ? 160 : 240, 
-    borderRadius: 25, 
-    marginBottom: 20,
-    justifyContent: 'center',
-    paddingLeft: isMobile ? 20 : 40,
-    overflow: 'hidden',
-  },
-  featureHorizontalText: { 
-    color: '#fff', fontWeight: '900', fontSize: isMobile ? 18 : 22, 
-    textTransform: 'uppercase', 
-    backgroundColor: 'rgba(0,0,0,0.5)', padding: 10, 
-    borderRadius: 8, alignSelf: 'flex-start' 
-  },
-  trioContainer: { 
-    flexDirection: isMobile ? 'column' : 'row', 
-    gap: 15, 
-    marginVertical: 20, 
-    marginBottom: 40 
-  },
-  trioButton: { 
-    flex: 1, 
-    backgroundColor: 'rgba(48, 34, 61, 0.08)', 
-    borderRadius: 20, 
-    padding: 25, 
-    alignItems: 'center', 
-    borderWidth: 1, 
-    borderColor: 'rgba(255,255,255,0.05)' 
-  },
+  aboutDesc: { color: 'rgba(255,255,255,0.5)', fontSize: 16, lineHeight: 24, textAlign: isMobile ? 'center' : 'left' },
+  featureHorizontal: { height: isMobile ? 160 : 240, borderRadius: 25, marginBottom: 20, justifyContent: 'center', paddingLeft: isMobile ? 20 : 40, overflow: 'hidden' },
+  featureHorizontalText: { color: '#fff', fontWeight: '900', fontSize: isMobile ? 18 : 22, textTransform: 'uppercase', backgroundColor: 'rgba(0,0,0,0.5)', padding: 10, borderRadius: 8, alignSelf: 'flex-start' },
+  trioContainer: { flexDirection: isMobile ? 'column' : 'row', gap: 15, marginVertical: 20, marginBottom: 40 },
+  trioButton: { flex: 1, backgroundColor: 'rgba(48, 34, 61, 0.08)', borderRadius: 20, padding: 25, alignItems: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.05)' },
   trioText: { color: '#fff', fontSize: 16, fontWeight: '600', marginTop: 8 },
-  destinyBtn: { 
-    flexDirection: isMobile ? 'column-reverse' : 'row', 
-    minHeight: 180,
-    backgroundColor: '#0f0f12',
-    marginBottom: 20,
-    borderRadius: 25,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(168, 85, 247, 0.2)',
-  },
+  destinyBtn: { flexDirection: isMobile ? 'column-reverse' : 'row', minHeight: 180, backgroundColor: '#0f0f12', marginBottom: 20, borderRadius: 25, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(168, 85, 247, 0.2)' },
   destinyTextContainer: { flex: 1, padding: 30, justifyContent: 'center' },
   destinyImageContainer: { flex: isMobile ? 0.6 : 0.8, height: isMobile ? 120 : '100%' },
   sideImage: { width: '100%', height: '100%', opacity: 0.3 },

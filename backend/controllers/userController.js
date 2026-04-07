@@ -288,7 +288,7 @@ const updateProfile = async (req, res) => {
 // @returns {Object} Success message
 const deleteProfile = async (req, res) => {
   try {
-    const userId = req.user.id; // Note: using req.user.id instead of _id
+    const userId = req.user._id; // Note: using req.user.id instead of _id
 
     // Delete user from database
     const user = await User.findByIdAndDelete(userId);

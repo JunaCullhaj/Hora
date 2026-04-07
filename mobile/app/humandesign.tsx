@@ -84,19 +84,6 @@ const HumanDesign = () => {
               </Text>
             </View>
 
-            <View style={styles.chartWrapper}>
-              {loading ? (
-                <View style={styles.loader}>
-                  <ActivityIndicator size="large" color="#22d3ee" />
-                  <Text style={styles.loadingText}>CALCULATING GEOMETRY...</Text>
-                </View>
-              ) : (
-                <View style={styles.chartInner}>
-                   <HumanDesignChart hdData={hdData} />
-                </View>
-              )}
-            </View>
-
             {/* Removed the strict hdData check so cards show even if data is still loading/null */}
             <View style={styles.grid}>
               <View style={styles.profileCard}>
