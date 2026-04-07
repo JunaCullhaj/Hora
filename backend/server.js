@@ -180,7 +180,7 @@ app.use((req, res) => {
 });
 
 const PORT = process.env.PORT || 5000; // Server port from env or default 5000
-app.listen(PORT, () => {
+app.listen(PORT, '0.0.0.0', () => {
   console.log(`Server running on port ${PORT}`);
   console.log(`API available at http://localhost:${PORT}`);
   console.log(`Test with: http://localhost:${PORT}/api/test`);

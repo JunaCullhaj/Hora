@@ -37,5 +37,3 @@ async function dailyCheckin(req, res) {
 }
 
 module.exports = { dailyCheckin };
-
-

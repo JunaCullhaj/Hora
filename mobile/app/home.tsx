@@ -89,7 +89,7 @@ const Home = () => {
             {[
               { label: 'Sun', value: sunSign, route: '/sun/[signName]' },
               { label: 'Moon', value: moonSign, route: '/moon/[signName]' },
-              { label: 'Rise', value: ascendant, route: '/ascendant/[signName]' },
+              { label: 'Ascendant', value: ascendant, route: '/ascendant/[signName]' },
             ].map((sign) => (
               <Pressable 
                 key={sign.label} 

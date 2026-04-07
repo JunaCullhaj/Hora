@@ -91,5 +91,3 @@ module.exports = {
   ,submitQuiz
   ,dailyCheckin
 };
-
-

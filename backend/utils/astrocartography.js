@@ -1,5 +1,4 @@
 // Minimal astrocartography lines (MC/IC) using approximate conversion.
-// Assumptions: ecliptic latitude ~ 0 for planets (good enough for lines preview).
 
 const DEG2RAD = Math.PI / 180;
 const RAD2DEG = 180 / Math.PI;
@@ -175,5 +174,3 @@ function buildAstrocartographyLines({ natal, isoUTC }) {
 }
 
 module.exports = { buildAstrocartographyLines };
-
-

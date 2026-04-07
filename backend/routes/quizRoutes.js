@@ -7,5 +7,3 @@ router.get('/daily', optionalAuth, getDailyQuiz);
 router.post('/submit', optionalAuth, submitQuiz);
 
 module.exports = router;
-
-

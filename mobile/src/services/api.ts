@@ -1,7 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 
-const API_BASE_URL = 'http://localhost:5000';
+const getBaseURL = () => {
+  if (Platform.OS === 'web') return 'http://localhost:5000';
+  return `http://${process.env.EXPO_PUBLIC_API_IP || '172.20.10.3'}:5000`;
+};
+
+const API_BASE_URL = getBaseURL();
 
 const apiRequest = async (endpoint: string, options: RequestInit = {}) => {
   const token = await AsyncStorage.getItem('token');

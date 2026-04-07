@@ -9,5 +9,3 @@ const { authMiddleware, optionalAuth } = require('../middleware/authMiddleware')
 router.post('/design', optionalAuth, computeHumanDesign);
 
 module.exports = router;
-
-

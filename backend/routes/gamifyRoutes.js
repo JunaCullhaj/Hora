@@ -6,5 +6,3 @@ const { dailyCheckin } = require('../controllers/gamifyController');
 router.post('/checkin', authMiddleware, dailyCheckin);
 
 module.exports = router;
-
-
