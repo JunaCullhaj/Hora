@@ -94,16 +94,6 @@ const HoroscopeScreen = () => {
   const luckyColor = reading?.lucky_color ?? reading?.luckyColor ?? null;
   const showExtras = !!(loveText || careerText || luckyNumber || luckyColor);
 
-  const onShare = async () => {
-    if (!reading) return;
-    try {
-      const message = `✨ My ${selectedSign} ${selectedPeriod} Horoscope:\n\n${horoscopeText}\n\nCheck yours on the Cosmic App! 🌌`;
-      await Share.share({ message });
-    } catch (error: any) {
-      Alert.alert(error.message);
-    }
-  };
-
   return (
     <View style={styles.container}>
       <Stack.Screen options={{ headerShown: false }} />
@@ -169,12 +159,6 @@ const HoroscopeScreen = () => {
                     </Text>
                   </View>
                 </View>
-
-                {reading && (
-                  <TouchableOpacity onPress={onShare} style={styles.shareButton}>
-                    <Text style={styles.shareText}>{isMobile ? "✨" : "Share ✨"}</Text>
-                  </TouchableOpacity>
-                )}
               </View>
 
               {loadingHoroscope ? (

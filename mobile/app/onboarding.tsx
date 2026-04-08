@@ -442,9 +442,9 @@ const styles = StyleSheet.create({
   },
   logoPosition: {
     position: isMobile ? 'relative' : 'absolute',
-    top: isMobile ? 0 : 60,
+    top: isMobile ? 20 : 60,
     left: isMobile ? 0 : 60,
-    marginBottom: isMobile ? 15 : 0,
+    marginBottom: isMobile ? 35 : 0,
   },
   logoRow: {
     flexDirection: 'row',
@@ -476,8 +476,8 @@ const styles = StyleSheet.create({
   rightSection: {
     flex: isMobile ? 0 : 1,
     justifyContent: 'center',
-    paddingHorizontal: isMobile ? 15 : 0,
-    paddingRight: isMobile ? 15 : 30,
+    paddingHorizontal: isMobile ? 25 : 0,
+    paddingRight: isMobile ? 0 : 30,
     paddingBottom: isMobile ? 40 : 0,
   },
   card: {

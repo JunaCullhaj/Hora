@@ -259,7 +259,7 @@ const styles = StyleSheet.create({
   header: { alignItems: 'center', marginBottom: 30 },
   badge: { borderWidth: 1, borderColor: 'rgba(168, 85, 247, 0.4)', backgroundColor: 'rgba(168, 85, 247, 0.1)', paddingHorizontal: 12, paddingVertical: 4, borderRadius: 20, marginBottom: 15 },
   badgeText: { color: '#A855F7', fontSize: 10, letterSpacing: 2, fontWeight: '900' },
-  title: { fontSize: isMobile ? 42 : 64, color: '#fff', fontWeight: '900', textAlign: 'center', letterSpacing: -2 },
+  title: { fontSize: isMobile ? 34 : 64, color: '#fff', fontWeight: '900', textAlign: 'center', letterSpacing: -2 },
   italic: { fontStyle: 'italic', color: '#a855f7', fontWeight: '200' },
   mapWrapper: { height: 500, borderRadius: 30, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', backgroundColor: '#000' },
   map: { flex: 1 },
